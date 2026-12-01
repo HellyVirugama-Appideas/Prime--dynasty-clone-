@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html class="loading" lang="en" data-textdirection="ltr">
+
+<head>
+    <%- include('_layouts/head') %>
+    <title>Inbox Alerts | <%= title %></title>
+</head>
+
+<body class="vertical-layout page-header-light vertical-menu-collapsible vertical-dark-menu preload-transitions 2-columns"
+    data-open="click" data-menu="vertical-dark-menu" data-col="2-columns">
+
+    <%- include('_layouts/sidenavbar') %>
+
+    <div id="main">
+        <div class="row">
+            <div id="breadcrumbs-wrapper" data-image="/app-assets/images/gallery/breadcrumb-bg.jpg">
+                <div class="container">
+                    <div class="row">
+                        <div class="col s12 m6 l6">
+                            <h5 class="breadcrumbs-title mt-0 mb-0">Inbox Alerts</h5>
+                        </div>
+                        <div class="col s12 m6 l6 right-align-md">
+                            <ol class="breadcrumbs mb-0">
+                                <li class="breadcrumb-item"><a href="/admin">Home</a></li>
+                                <li class="breadcrumb-item active">Inbox Alerts</li>
+                            </ol>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col s12">
+                <div class="container">
+                    <div class="row">
+                        <div class="col s12">
+                            <div class="card">
+                                <div class="card-content">
+                                    <%- messages('messages', locals) %>
+                                    <h6 class="mb-2">Send alert to all users' Inbox</h6>
+                                    <p class="grey-text mb-2">
+                                        "Price Drop Alert" jaisa message user app ke Inbox screen me dikhega.
+                                        "Offer Unlocked", "Ride Completed" aur "Wallet Top-up" cards automatic bante hain.
+                                    </p>
+
+                                    <form action="/admin/inbox-alerts/send" method="POST" enctype="multipart/form-data">
+                                        <div class="row">
+                                            <div class="input-field col s12 m6">
+                                                <select name="type" id="type">
+                                                    <option value="price_drop" <%= (formData.type || 'price_drop') === 'price_drop' ? 'selected' : '' %>>Price Drop Alert</option>
+                                                    <option value="general" <%= formData.type === 'general' ? 'selected' : '' %>>General</option>
+                                                </select>
+                                                <label for="type">Alert Type</label>
+                                            </div>
+                                            <div class="input-field col s12 m6">
+                                                <input id="title" type="text" name="title" maxlength="80"
+                                                       value="<%= formData.title || '' %>" required>
+                                                <label for="title" class="active">Title *</label>
+                                            </div>
+                                        </div>
+
+                                        <div class="row">
+                                            <div class="input-field col s12">
+                                                <textarea id="body" name="body" maxlength="250" class="materialize-textarea" required><%= formData.body || '' %></textarea>
+                                                <label for="body" class="active">Message *</label>
+                                            </div>
+                                        </div>
+
+                                        <!-- Image Upload -->
+                                        <div class="row">
+                                            <div class="col s12 m6">
+                                                <div class="file-field input-field">
+                                                    <div class="btn" style="background:#11998e;">
+                                                        <span>Image</span>
+                                                        <input type="file" name="image" accept="image/*" id="alertImage">
+                                                    </div>
+                                                    <div class="file-path-wrapper">
+                                                        <input class="file-path validate" type="text" placeholder="Optional image (jpg, png, webp, gif)">
+                                                    </div>
+                                                </div>
+                                                <p class="grey-text" style="font-size:12px; margin-top:-10px;">
+                                                    Max 5MB. Image Inbox + Push notification me dikhegi.
+                                                </p>
+                                            </div>
+                                            <div class="col s12 m6">
+                                                <img id="imagePreview" src="" alt="Preview"
+                                                     style="max-height:120px; display:none; border-radius:8px; margin-top:10px;">
+                                            </div>
+                                        </div>
+
+                                        <div class="row">
+                                            <div class="col s12">
+                                                <label>
+                                                    <input type="checkbox" name="sendPush" checked>
+                                                    <span>Send push notification also</span>
+                                                </label>
+                                            </div>
+                                        </div>
+
+                                        <br>
+                                        <button type="submit" class="btn waves-effect waves-light" style="background:#11998e;"
+                                                onclick="return confirm('Send this alert to ALL users?');">
+                                            Send Alert
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <div class="card">
+                                <div class="card-content">
+                                    <h6 class="mb-2">Recent alerts</h6>
+                                    <table class="striped responsive-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Type</th>
+                                                <th>Title</th>
+                                                <th>Message</th>
+                                                <th>Image</th>
+                                                <th>Sent</th>
+                                                <th>Recipients</th>
+                                                <th>Read</th>
+                                                <th>Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <% if (!history.length) { %>
+                                                <tr>
+                                                    <td colspan="8" class="center-align grey-text">No alerts sent yet.</td>
+                                                </tr>
+                                            <% } %>
+                                            <% history.forEach(function (h) { %>
+                                                <tr>
+                                                    <td><%= h.type === 'price_drop' ? 'Price Drop' : 'General' %></td>
+                                                    <td><%= h.title %></td>
+                                                    <td><%= h.body %></td>
+                                                    <td>
+                                                        <% if (h.image) { %>
+                                                            <img src="<%= h.image %>" alt="alert" style="height:40px; border-radius:4px; object-fit:cover;">
+                                                        <% } else { %>
+                                                            —
+                                                        <% } %>
+                                                    </td>
+                                                    <td><%= new Date(h.createdAt).toLocaleString() %></td>
+                                                    <td><%= h.recipients %></td>
+                                                    <td><%= h.readCount %></td>
+                                                    <td>
+                                                        <form action="/admin/inbox-alerts/delete/<%= h._id %>" method="POST"
+                                                              onsubmit="return confirm('Remove this alert from all users?');">
+                                                            <button type="submit" class="btn-small red">Remove</button>
+                                                        </form>
+                                                    </td>
+                                                </tr>
+                                            <% }) %>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <%- include('_layouts/commonJs') %>
+
+    <script>
+        $(document).ready(function () {
+            $('select').formSelect();
+
+            // Image preview
+            $('#alertImage').on('change', function (e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function (ev) {
+                        $('#imagePreview').attr('src', ev.target.result).show();
+                    };
+                    reader.readAsDataURL(file);
+                } else {
+                    $('#imagePreview').hide().attr('src', '');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

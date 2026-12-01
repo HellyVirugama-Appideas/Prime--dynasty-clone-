@@ -1,6 +1,267 @@
 // const ChatMessage = require('../models/chatMessageModel');
 // const mongoose = require('mongoose');
 
+// const getRoom = (bookingId, rideId) => {
+//     if (bookingId) return `booking_${bookingId}`;
+//     if (rideId) return `ride_${rideId}`;
+//     return null;
+// };
+
+// // ====================== SEND MESSAGE ======================
+// exports.sendMessage = async (req, res) => {
+//     try {
+//         const current = req.user || req.driver;
+//         if (!current) return res.status(401).json({ success: false, message: 'Not authenticated' });
+
+//         const sender = current._id ? current._id.toString() : current.id;
+//         const { bookingId, rideId, receiver, message } = req.body;
+
+//         if (!receiver || !message?.trim()) {
+//             return res.status(400).json({ success: false, message: 'receiver and message are required' });
+//         }
+
+//         const msg = new ChatMessage({
+//             bookingId: bookingId || undefined,
+//             rideId: rideId || undefined,
+//             sender,
+//             receiver,
+//             message: message.trim(),
+//             isRead: false,
+//         });
+
+//         await msg.save();
+
+//         const room = getRoom(bookingId, rideId);
+//         const io = req.app.get('io');
+
+//         if (room && io) {
+//             io.to(room).emit('newMessage', {
+//                 ...msg.toObject(),
+//                 isNew: true
+//             });
+//             console.log(`📨 newMessage emitted to room: ${room}`);
+//         }
+
+//         res.status(201).json({ success: true, data: msg });
+
+//     } catch (err) {
+//         console.error('Send Message Error:', err);
+//         res.status(500).json({ success: false, message: 'Internal server error' });
+//     }
+// };
+
+// // ====================== GET CHAT HISTORY (with soft delete filter) ======================
+// exports.getChatHistory = async (req, res) => {
+//     try {
+//         const current = req.user || req.driver;
+//         if (!current) return res.status(401).json({ success: false, message: 'Not authenticated' });
+
+//         const currentId = current._id ? current._id.toString() : current.id;
+//         const { bookingId, rideId, otherUserId } = req.query;
+
+//         if (!otherUserId) {
+//             return res.status(400).json({ success: false, message: 'otherUserId is required' });
+//         }
+
+//         let filter = {
+//             $or: [
+//                 { sender: currentId, receiver: otherUserId },
+//                 { sender: otherUserId, receiver: currentId }
+//             ]
+//         };
+
+//         // Soft delete filter - sirf woh messages jo is user/driver ne clear nahi kiye
+//         if (req.user) {
+//             filter.isDeletedByUser = false;
+//         } else if (req.driver) {
+//             filter.isDeletedByDriver = false;
+//         }
+
+//         if (bookingId) filter.bookingId = bookingId;
+//         if (rideId) filter.rideId = rideId;
+
+//         const messages = await ChatMessage.find(filter)
+//             .sort({ createdAt: 1 })
+//             .limit(100)
+//             .lean();
+
+//         res.status(200).json({
+//             success: true,
+//             count: messages.length,
+//             data: messages
+//         });
+
+//     } catch (err) {
+//         console.error('getChatHistory error:', err);
+//         res.status(500).json({ success: false, message: 'Server error' });
+//     }
+// };
+
+// // ====================== CLEAR CHAT ======================
+// exports.clearChat = async (req, res) => {
+//     try {
+//         const current = req.user || req.driver;
+//         if (!current) return res.status(401).json({ success: false, message: 'Not authenticated' });
+
+//         const currentId = current._id ? current._id.toString() : current.id;
+//         const { bookingId, rideId } = req.body;
+
+//         if (!bookingId && !rideId) {
+//             return res.status(400).json({ success: false, message: 'bookingId or rideId is required' });
+//         }
+
+//         const isUser = !!req.user;
+//         const isDriver = !!req.driver;
+
+//         let filter = bookingId ? { bookingId } : { rideId };
+
+//         const update = { $set: {} };
+//         if (isUser) {
+//             update.$set.isDeletedByUser = true;
+//             update.$set.deletedByUserAt = new Date();
+//         } else if (isDriver) {
+//             update.$set.isDeletedByDriver = true;
+//             update.$set.deletedByDriverAt = new Date();
+//         }
+
+//         const result = await ChatMessage.updateMany(filter, update);
+
+//         const io = req.app.get('io');
+//         const room = currentId; // personal room
+
+//         if (io) {
+//             io.to(room).emit('chatCleared', {
+//                 by: currentId,
+//                 isUser,
+//                 isDriver,
+//                 bookingId,
+//                 rideId,
+//                 clearedAt: new Date()
+//             });
+//         }
+
+//         res.json({
+//             success: true,
+//             message: 'Chat cleared from your side',
+//             modifiedCount: result.modifiedCount
+//         });
+
+//     } catch (err) {
+//         console.error('Clear Chat Error:', err);
+//         res.status(500).json({ success: false, message: 'Failed to clear chat' });
+//     }
+// };
+
+// // ====================== EDIT MESSAGE ======================
+// exports.editMessage = async (req, res) => {
+//     try {
+//         const current = req.user || req.driver;
+//         if (!current) return res.status(401).json({ success: false, message: 'Not authenticated' });
+
+//         const currentId = current._id ? current._id.toString() : current.id;
+//         const { messageId } = req.params;
+//         const { newMessage } = req.body;
+
+//         if (!newMessage?.trim()) return res.status(400).json({ success: false, message: 'New message required' });
+
+//         const msg = await ChatMessage.findById(messageId);
+//         if (!msg) return res.status(404).json({ success: false, message: 'Message not found' });
+
+//         if (msg.sender !== currentId) return res.status(403).json({ success: false, message: 'Only sender can edit' });
+
+//         msg.message = newMessage.trim();
+//         msg.edited = true;
+//         msg.originalMessage = msg.originalMessage || msg.message;
+//         await msg.save();
+
+//         const room = getRoom(msg.bookingId, msg.rideId);
+//         const io = req.app.get('io');
+
+//         if (room && io) {
+//             io.to(room).emit('messageEdited', msg.toObject());
+//         }
+
+//         res.json({ success: true, data: msg });
+
+//     } catch (err) {
+//         console.error('editMessage error:', err);
+//         res.status(500).json({ success: false, message: 'Server error' });
+//     }
+// };
+
+// // ====================== DELETE MESSAGE (Hard delete for now) ======================
+// exports.deleteMessage = async (req, res) => {
+//     try {
+//         const current = req.user || req.driver;
+//         if (!current) return res.status(401).json({ success: false, message: 'Not authenticated' });
+
+//         const currentId = current._id ? current._id.toString() : current.id;
+//         const { messageId } = req.params;
+
+//         const msg = await ChatMessage.findById(messageId);
+//         if (!msg) return res.status(404).json({ success: false, message: 'Message not found' });
+
+//         if (msg.sender !== currentId) return res.status(403).json({ success: false, message: 'Only sender can delete' });
+
+//         await ChatMessage.findByIdAndDelete(messageId);
+
+//         const room = getRoom(msg.bookingId, msg.rideId);
+//         const io = req.app.get('io');
+
+//         if (room && io) {
+//             io.to(room).emit('messageDeleted', { messageId, deletedBy: currentId });
+//         }
+
+//         res.json({ success: true, message: 'Message deleted' });
+
+//     } catch (err) {
+//         console.error('deleteMessage error:', err);
+//         res.status(500).json({ success: false, message: 'Server error' });
+//     }
+// };
+
+// // ====================== MARK AS READ ======================
+// exports.markAsRead = async (req, res) => {
+//     try {
+//         const current = req.user || req.driver;
+//         if (!current) return res.status(401).json({ success: false, message: 'Not authenticated' });
+
+//         const currentId = current._id ? current._id.toString() : current.id;
+//         const { messageIds, bookingId, rideId } = req.body;
+
+//         let filter = { receiver: currentId, isRead: false };
+
+//         if (Array.isArray(messageIds) && messageIds.length > 0) {
+//             filter._id = { $in: messageIds.map(id => new mongoose.Types.ObjectId(id)) };
+//         } else if (bookingId) {
+//             filter.bookingId = bookingId;
+//         } else if (rideId) {
+//             filter.rideId = rideId;
+//         }
+
+//         const result = await ChatMessage.updateMany(filter, { isRead: true });
+
+//         const io = req.app.get('io');
+//         if (io) {
+//             io.to(currentId).emit('messagesRead', { 
+//                 by: currentId, 
+//                 messageIds: messageIds || [], 
+//                 bookingId, 
+//                 rideId 
+//             });
+//         }
+
+//         res.json({ success: true, modifiedCount: result.modifiedCount });
+
+//     } catch (err) {
+//         console.error('markAsRead error:', err);
+//         res.status(500).json({ success: false, message: 'Server error' });
+//     }
+// };
+
+// const ChatMessage = require('../models/chatMessageModel');
+// const mongoose = require('mongoose');
+
 // const jwt = require('jsonwebtoken');
 // const createError = require('http-errors');
 // const User = require('../models/userModel');
@@ -537,52 +798,131 @@
 const ChatMessage = require('../models/chatMessageModel');
 const mongoose = require('mongoose');
 
+// ✅ NEW — camera / gallery / audio
+const { saveChatMedia, toFullUrl } = require('../utils/chatMedia');
+
 const getRoom = (bookingId, rideId) => {
     if (bookingId) return `booking_${bookingId}`;
     if (rideId) return `ride_${rideId}`;
     return null;
 };
 
-// ====================== SEND MESSAGE ======================
+// ====================== SEND MESSAGE (text / image / audio) ======================
+// REST body:
+//   TEXT : { bookingId|rideId, receiver, message }
+//   MEDIA: multipart/form-data → fields: receiver, bookingId|rideId, messageType=image|audio,
+//          source=camera|gallery (image), duration (audio), message (caption, optional)
+//          file field name: `file`   (ya mediaUrl bhejo jo /upload API se mila ho)
 exports.sendMessage = async (req, res) => {
     try {
         const current = req.user || req.driver;
         if (!current) return res.status(401).json({ success: false, message: 'Not authenticated' });
 
         const sender = current._id ? current._id.toString() : current.id;
-        const { bookingId, rideId, receiver, message } = req.body;
+        const { bookingId, rideId, receiver } = req.body;
+        const message = typeof req.body.message === 'string' ? req.body.message : '';
+        const messageType = ['text', 'image', 'audio'].includes(req.body.messageType) ? req.body.messageType : 'text';
 
-        if (!receiver || !message?.trim()) {
-            return res.status(400).json({ success: false, message: 'receiver and message are required' });
+        if (!receiver) {
+            return res.status(400).json({ success: false, message: 'receiver is required' });
         }
 
-        const msg = new ChatMessage({
+        const doc = {
             bookingId: bookingId || undefined,
             rideId: rideId || undefined,
             sender,
             receiver,
-            message: message.trim(),
+            messageType,
             isRead: false,
-        });
+        };
 
+        if (messageType === 'text') {
+            if (!message.trim()) {
+                return res.status(400).json({ success: false, message: 'receiver and message are required' });
+            }
+            doc.message = message.trim();
+        } else {
+            let media;
+            if (req.file) {
+                media = saveChatMedia({
+                    messageType,
+                    data: req.file.buffer,
+                    mimeType: req.file.mimetype,
+                    fileName: req.file.originalname,
+                });
+            } else if (req.body.mediaUrl) {
+                media = {
+                    mediaUrl: String(req.body.mediaUrl),
+                    mediaMime: req.body.mediaMime || null,
+                    mediaSize: Number(req.body.mediaSize) || 0,
+                    mediaName: req.body.fileName || null,
+                };
+            } else {
+                return res.status(400).json({ success: false, message: `${messageType} file is required` });
+            }
+            Object.assign(doc, media);
+            doc.message = message.trim();
+            if (messageType === 'image') {
+                doc.mediaSource = req.body.source === 'camera' ? 'camera' : 'gallery';
+            } else {
+                doc.mediaSource = 'audio';
+                doc.duration = Math.max(0, Math.round(Number(req.body.duration) || 0));
+            }
+        }
+
+        const msg = new ChatMessage(doc);
         await msg.save();
 
         const room = getRoom(bookingId, rideId);
-        const io = req.app.get('io');
+        const io = req.app.get('io') || global.io;
+
+        const payload = { ...msg.toObject(), mediaFullUrl: toFullUrl(msg.mediaUrl) };
 
         if (room && io) {
             io.to(room).emit('newMessage', {
-                ...msg.toObject(),
+                ...payload,
                 isNew: true
             });
             console.log(`📨 newMessage emitted to room: ${room}`);
         }
 
-        res.status(201).json({ success: true, data: msg });
+        res.status(201).json({ success: true, data: payload });
 
     } catch (err) {
         console.error('Send Message Error:', err);
-        res.status(500).json({ success: false, message: 'Internal server error' });
+        const isValidation = /Unsupported|too large|Empty file/.test(err.message || '');
+        res.status(isValidation ? 400 : 500).json({
+            success: false,
+            message: isValidation ? err.message : 'Internal server error'
+        });
+    }
+};
+
+// ====================== UPLOAD CHAT MEDIA (camera / gallery / audio) ======================
+// multipart: file=<binary>, messageType=image|audio
+// Response: { mediaUrl, mediaFullUrl, mediaMime, mediaSize, mediaName }
+// Phir socket 'sendMessage' me { messageType, mediaUrl, mediaMime, ... } bhej do.
+exports.uploadChatMedia = async (req, res) => {
+    try {
+        const current = req.user || req.driver;
+        if (!current) return res.status(401).json({ success: false, message: 'Not authenticated' });
+        if (!req.file) return res.status(400).json({ success: false, message: 'file is required' });
+
+        const messageType = req.body.messageType === 'audio' ? 'audio' : 'image';
+        const media = saveChatMedia({
+            messageType,
+            data: req.file.buffer,
+            mimeType: req.file.mimetype,
+            fileName: req.file.originalname,
+        });
+
+        res.status(201).json({
+            success: true,
+            data: { messageType, ...media, mediaFullUrl: toFullUrl(media.mediaUrl) }
+        });
+    } catch (err) {
+        console.error('Upload Chat Media Error:', err);
+        res.status(400).json({ success: false, message: err.message || 'Upload failed' });
     }
 };
 
@@ -624,7 +964,7 @@ exports.getChatHistory = async (req, res) => {
         res.status(200).json({
             success: true,
             count: messages.length,
-            data: messages
+            data: messages.map(m => ({ ...m, mediaFullUrl: toFullUrl(m.mediaUrl) }))
         });
 
     } catch (err) {
@@ -703,6 +1043,7 @@ exports.editMessage = async (req, res) => {
         const msg = await ChatMessage.findById(messageId);
         if (!msg) return res.status(404).json({ success: false, message: 'Message not found' });
 
+        if (msg.messageType && msg.messageType !== 'text') return res.status(400).json({ success: false, message: 'Only text messages can be edited' });
         if (msg.sender !== currentId) return res.status(403).json({ success: false, message: 'Only sender can edit' });
 
         msg.message = newMessage.trim();

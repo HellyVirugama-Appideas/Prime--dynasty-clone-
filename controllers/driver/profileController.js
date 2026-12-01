@@ -6,20 +6,42 @@ const Driver = require('../../models/driverModel');
 const Car = require('../../models/carModel');
 const Country = require('../../models/countryModel');
 const City = require('../../models/cityModel');
+const { decryptSSN, formatSSN, maskSSN } = require('../../utils/ssn');
 
 exports.getProfile = async (req, res, next) => {
     try {
-        await req.driver.populate('city country');
+        // Fresh data, SSN ke hidden fields ke saath, aur type populate
+        const doc = await Driver.findById(req.driver.id)
+            .select('+ssnEncrypted')
+            .populate('city country type');
+
+        if (!doc) return next(createError.NotFound('Driver not found.'));
 
         // multilingualUser se pehle raw values nikal lo
-        const phone = req.driver.phone;
-        const country_code = req.driver.country_code;
+        const phone = doc.phone;
+        const country_code = doc.country_code;
 
-        const driver = multilingualUser(req.driver, req);
+        // SSN: full (agar encrypted copy he), warna masked (purane drivers)
+        const fullSSN = decryptSSN(doc.ssnEncrypted);
+        const ssn = fullSSN ? formatSSN(fullSSN) : maskSSN(doc.ssnLast4);
+
+        // Vehicle type ka naam (language ke hisaab se) aur id
+        const typeId = doc.type ? String(doc.type._id) : null;
+        const typeName = doc.type ? multilingual(doc.type, req).name || null : null;
+
+        const driver = multilingualUser(doc, req);
 
         // multilingualUser ne drop kar diye hon to wapas daal do
         driver.phone = driver.phone || phone;
         driver.country_code = driver.country_code || country_code;
+
+        // ✅ SSN: full value (purane drivers me masked)
+        driver.ssn = ssn;
+        driver.ssnIsFull = !!fullSSN;
+
+        // ✅ Vehicle type: id ki jagah naam
+        driver.type = typeName;
+        driver.typeId = typeId;
 
         if (driver.location?.coordinates?.length) {
             driver.latitude = driver.location.coordinates[1];
@@ -29,6 +51,10 @@ exports.getProfile = async (req, res, next) => {
         // Hide fields
         driver.blocked = undefined;
         driver.location = undefined;
+        driver.ssnHash = undefined;
+        driver.ssnEncrypted = undefined;
+        driver.ssnLast4 = undefined;
+        driver.__v = undefined;
 
         res.json({ code: '1', message: req.t('success'), driver });
     } catch (error) {

@@ -47,6 +47,11 @@ const offerSchema = new mongoose.Schema({
     timeWindowStart: { type: String },              // 'HH:mm', for rides_in_time_window
     timeWindowEnd: { type: String },                // 'HH:mm', for rides_in_time_window
 
+    // ==================== Offers screen / Inbox (NEW) ====================
+    terms: { type: String, default: '' },               // Terms & conditions (new-line separated)
+    showInInbox: { type: Boolean, default: true },      // Inbox me "Offer Unlocked" card dikhana hai ya nahi
+    isFeatured: { type: Boolean, default: false },      // Offers screen me top par dikhane ke liye
+
     validFrom: { type: Date, required: true },
     validTo: { type: Date, required: true },
 

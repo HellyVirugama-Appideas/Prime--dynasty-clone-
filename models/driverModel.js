@@ -312,6 +312,10 @@ const driverSchema = new mongoose.Schema(
             lowercase: true,
             validate: [validator.isEmail, 'validation.emailInvalid'],
         },
+
+        ssnHash: { type: String, select: false },          // bcrypt hash (verify ke liye)
+        ssnEncrypted: { type: String, select: false },     // AES-256 encrypted (profile me dikhane ke liye)
+        ssnLast4: String,
         googleId: String,
         facebookId: String,
         appleId: String,

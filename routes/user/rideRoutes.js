@@ -32,5 +32,9 @@ router.post(
     rideController.getFareDetails
 )
 
+// Ride history (completed / upcoming / cancelled)
+router.get('/ride-history', checkUser, rideController.getRideHistory);
+router.get('/ride-history/:rideId', checkUser, rideController.getRideHistoryDetail);
+
 
 module.exports = router; 

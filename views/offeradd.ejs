@@ -184,6 +184,38 @@
                                             </div>
                                         </div>
 
+
+                                        <!-- ✅ NEW: Offers screen / Inbox settings -->
+                                        <div class="row">
+                                            <div class="input-field col s12">
+                                                <textarea id="terms" name="terms" class="materialize-textarea"><%= formData.terms || '' %></textarea>
+                                                <label for="terms" class="active">Terms &amp; Conditions (one per line — Offer detail screen me dikhega)</label>
+                                            </div>
+                                        </div>
+
+                                        <div class="row">
+                                            <div class="col s12 m4">
+                                                <label>
+                                                    <input type="hidden" name="showInInbox" value="false">
+                                                    <input type="checkbox" name="showInInbox" checked>
+                                                    <span>Show "Offer Unlocked" in user Inbox</span>
+                                                </label>
+                                            </div>
+                                            <div class="col s12 m4">
+                                                <label>
+                                                    <input type="hidden" name="isFeatured" value="false">
+                                                    <input type="checkbox" name="isFeatured" >
+                                                    <span>Featured (Offers screen me top par)</span>
+                                                </label>
+                                            </div>
+                                            <div class="col s12 m4">
+                                                <label>
+                                                    <input type="checkbox" name="sendPush">
+                                                    <span>Send push notification to all users on save</span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                        <br>
                                         <button type="submit" class="btn waves-effect waves-light" style="background:#11998e;">
                                             Create Offer
                                         </button>

@@ -306,6 +306,15 @@
                                         </a>
                                     </li>
 
+                                    <li class="bold <%= url.startsWith('/admin/inbox-alerts') ? 'active' : '' %>">
+                                        <a class="waves-effect waves-cyan" href="/admin/inbox-alerts">
+                                            <i
+                                                class="material-icons <%= url.startsWith('/admin/inbox-alerts') ? 'theme-text' : 'black-text' %>">notifications_active</i>
+                                            <span
+                                                class="menu-title <%= url.startsWith('/admin/inbox-alerts') ? 'theme-text' : 'black-text' %>">inbox alerts</span>
+                                        </a>
+                                    </li>
+
                                     <li class="bold <%= url.startsWith('/admin/incentives') ? 'active' : '' %>">
                                         <a class="waves-effect waves-cyan" href="/admin/incentives">
                                             <i

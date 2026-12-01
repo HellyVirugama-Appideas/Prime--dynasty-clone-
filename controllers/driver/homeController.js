@@ -100,6 +100,10 @@ exports.getNotifications = async (req, res, next) => {
             notification.image = notification.car?.pics[0];
             notification.car = undefined;
             notification.createdAt = formatTimestamp(notification.updatedAt, req);
+
+            // ✅ NEW — new ride request ka FCM wala payload `data` me (same format)
+            notification.data = notification.meta || null;
+            notification.meta = undefined;
         });
 
         res.json({ code: '1', message: req.t('success'), notifications });

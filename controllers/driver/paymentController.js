@@ -613,40 +613,55 @@ const resolveTypes = (input, validTypes) => {
 
 /**
  * Get driver's transaction history with filters
+/**
+ * Get driver's transaction history with filters
+ *
+ * filter     = all | earnings | withdrawals   (purane credit/debit bhi chalenge)
+ * dateFilter = today | yesterday | week | month | custom
+ * startDate, endDate = YYYY-MM-DD (custom ke liye)
+ * tzOffset   = minutes (India = 330)
  */
 exports.getTransactionHistory = async (req, res, next) => {
     try {
-        const { status, startDate, endDate } = req.query;
+        const { status } = req.query;
         const rawType = String(req.query.type || '').trim();
         const search = String(req.query.search || '').trim();
-        const flowFilter = String(req.query.filter || 'all').toLowerCase().trim();
 
-        // ✅ CHANGED 1: ?page&limit (khali value) aaye to bhi default lage
         const page = Math.max(parseInt(req.query.page) || 1, 1);
         const limit = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), 100);
         const skip = (page - 1) * limit;
 
-        if (!['all', 'credit', 'debit'].includes(flowFilter))
-            return next(createError.BadRequest('filter must be one of: all, credit, debit'));
+        // ✅ Filter: All / Earnings / Withdrawals (purane credit/debit ko map kar diya)
+        const FLOW_ALIASES = {
+            all: 'all',
+            earnings: 'earnings',
+            earning: 'earnings',
+            credit: 'earnings',      // purana naam
+            withdrawals: 'withdrawals',
+            withdrawal: 'withdrawals',
+            withdraw: 'withdrawals',
+            debit: 'withdrawals',    // purana naam
+        };
+        const flowFilter = FLOW_ALIASES[String(req.query.filter || 'all').toLowerCase().trim()];
+
+        if (!flowFilter) {
+            return next(createError.BadRequest('filter must be one of: all, earnings, withdrawals'));
+        }
 
         const query = { driverId: req.driver._id };
         const andConds = [];
 
-        // ✅ CHANGED 2: withdrawal_fee ki alag row nahi dikhani.
-        // Fee withdrawal row me hi (formattedFee / formattedNetAmount) aati he.
-        // DB me fee row rahegi (balance calculation ke liye), sirf list se hide hogi.
+        // withdrawal_fee ki alag row nahi dikhani (fee withdrawal row me hi aati he)
         const HIDDEN_TYPES = ['withdrawal_fee'];
         andConds.push({ type: { $nin: HIDDEN_TYPES } });
 
-        // Valid types (dynamic):
-        //   walletTypes -> Wallet.type (model enum + is driver ki entries)
-        //   sourceTypes -> Transaction.type enum (ride_payment, bike, rent car, ...)
+        // Valid types (dynamic)
         const walletTypes = [
             ...new Set([
                 ...(Wallet.schema.path('type').enumValues || []),
                 ...(await Wallet.distinct('type', { driverId: req.driver._id })).filter(Boolean),
             ]),
-        ].filter((v) => !HIDDEN_TYPES.includes(v)); // ✅ CHANGED 3: chips se bhi hata diya
+        ].filter((v) => !HIDDEN_TYPES.includes(v));
         const sourceTypes = Transaction.schema.path('type').enumValues || [];
 
         // type filter
@@ -674,17 +689,42 @@ exports.getTransactionHistory = async (req, res, next) => {
             andConds.push({ $or: typeOr });
         }
 
-        // All / Credit / Debit filter
-        if (flowFilter === 'debit') andConds.push({ type: { $in: DEBIT_TYPES } });
-        else if (flowFilter === 'credit') andConds.push({ type: { $nin: DEBIT_TYPES } });
+        // ✅ Earnings = paisa aaya (credit), Withdrawals = paisa nikala (debit)
+        if (flowFilter === 'withdrawals') andConds.push({ type: { $in: DEBIT_TYPES } });
+        else if (flowFilter === 'earnings') andConds.push({ type: { $nin: DEBIT_TYPES } });
 
         if (andConds.length) query.$and = andConds;
 
         if (status) query.status = status;
-        if (startDate || endDate) {
-            query.createdAt = {};
-            if (startDate) query.createdAt.$gte = new Date(startDate);
-            if (endDate) query.createdAt.$lte = new Date(endDate);
+
+        // ✅ Date filter (kuch na do to saari history, aaj tak limit nahi)
+        let dateInfo = null;
+        const { dateFilter, startDate, endDate } = req.query;
+
+        if (dateFilter || startDate || endDate) {
+            const range = getDateRange({
+                filter: dateFilter,
+                startDate,
+                endDate,
+                tzOffset: req.query.tzOffset,
+            });
+
+            if (!range) {
+                return next(
+                    createError.BadRequest(
+                        'Invalid date filter. dateFilter = today | yesterday | week | month | custom ' +
+                            '(custom needs startDate & endDate as YYYY-MM-DD, startDate <= endDate).'
+                    )
+                );
+            }
+
+            query.createdAt = { $gte: range.start, $lte: range.end };
+            dateInfo = {
+                type: range.type,        // today | yesterday | week | month | custom
+                title: range.title,      // "This Week, 10-16 Feb"
+                fromDate: range.fromDate,
+                toDate: range.toDate,
+            };
         }
 
         // Search: description, ride ka pickup/drop address, ya amount
@@ -727,21 +767,32 @@ exports.getTransactionHistory = async (req, res, next) => {
             return {
                 ...t.toObject(),
                 walletType: t.type, // asli Wallet type (add / withdrawal / ...)
-                flow: isDebit ? 'debit' : 'credit',
+                flow: isDebit ? 'withdrawal' : 'earning',
 
-                // App ke liye display type: credit -> "Received", debit -> "Withdraw"
+                // App ke liye display type
                 type: isDebit ? 'Withdraw' : 'Received',
 
-                // withdrawal row: jitna driver ne maanga (jaise 100)
                 formattedAmount: t.amount / 100,
-                // withdrawal row: fee kat ke jo milega (99.75), baaki rows me null
                 formattedNetAmount: t.netAmount ? t.netAmount / 100 : null,
-                // withdrawal row: processing fee (0.25), baaki rows me null
                 formattedFee: t.processingFee ? t.processingFee / 100 : null,
             };
         });
 
-        // App ke type chips ke liye (dynamic): [{ key, label }]
+        // App ke tabs/chips ke liye
+        const availableFilters = [
+            { key: 'all', label: 'All' },
+            { key: 'earnings', label: 'Earnings' },
+            { key: 'withdrawals', label: 'Withdrawals' },
+        ];
+
+        const availableDateFilters = [
+            { key: 'today', label: 'Today' },
+            { key: 'yesterday', label: 'Yesterday' },
+            { key: 'week', label: 'This Week' },
+            { key: 'month', label: 'This Month' },
+            { key: 'custom', label: 'Custom' },
+        ];
+
         const availableTypes = [
             { key: 'all', label: 'All' },
             ...[...new Set([...walletTypes, ...sourceTypes])].map((v) => ({
@@ -754,6 +805,9 @@ exports.getTransactionHistory = async (req, res, next) => {
             code: '1',
             message: req.t('success'),
             filter: flowFilter,
+            availableFilters,
+            dateFilter: dateInfo,            // null = koi date filter nahi
+            availableDateFilters,
             availableTypes,
             transactions: formattedTransactions,
             pagination: {
@@ -768,8 +822,7 @@ exports.getTransactionHistory = async (req, res, next) => {
         console.error('Get transaction history error:', error);
         next(error);
     }
-}; 
- 
+};
 /**
  * Get Stripe Connect onboarding link
  */

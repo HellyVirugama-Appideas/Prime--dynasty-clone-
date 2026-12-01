@@ -1,5 +1,6 @@
 const Offer = require('../models/offerModel');
 const OfferRedemption = require('../models/offerRedemptionModel');
+const AppliedOffer = require('../models/appliedOfferModel'); // ✅ NEW
 
 /**
  * Validates coupon and returns discount details.
@@ -51,6 +52,7 @@ async function recordOfferRedemption({ userId, offerId, referenceType, reference
     if (!offerId) return;
     await OfferRedemption.create({ userId, offerId, referenceType, referenceId, discountAmount });
     await Offer.findByIdAndUpdate(offerId, { $inc: { totalUsedCount: 1 } });
+    await AppliedOffer.deleteOne({ userId }); // ✅ NEW — payment ho gaya, applied state clear
 }
 
 module.exports = { applyOfferDiscount, recordOfferRedemption };

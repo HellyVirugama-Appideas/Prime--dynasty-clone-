@@ -47,6 +47,7 @@ const io = socketIo(server, {
     transports: ['websocket', 'polling'],
     pingTimeout: 60000,
     pingInterval: 25000,
+    maxHttpBufferSize: 25 * 1024 * 1024, // ✅ NEW — socket se image/audio bhejne ke liye (default 1MB hota hai)
 });
 
 chatSocket(io);
