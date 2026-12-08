@@ -9,7 +9,7 @@ const chatMessageSchema = new mongoose.Schema({
     receiver: { type: String, required: true },
 
     // ✅ NEW — message type: text | image | audio
-    messageType: { type: String, enum: ['text', 'image', 'audio'], default: 'text' },
+    messageType: { type: String, enum: ['text', 'image', 'audio', 'document'], default: 'text' },
 
     // text ke liye required; image/audio me message = caption (optional)
     message: {
@@ -26,7 +26,7 @@ const chatMessageSchema = new mongoose.Schema({
     mediaMime: { type: String },                   // image/jpeg, audio/mpeg ...
     mediaSize: { type: Number },                   // bytes
     mediaName: { type: String },                   // original file name
-    mediaSource: { type: String, enum: ['camera', 'gallery', 'audio'] }, // kahan se aaya
+    mediaSource: { type: String, enum: ['camera', 'gallery', 'audio', 'document'] }, // kahan se aaya
     duration: { type: Number, default: 0 },        // audio duration (seconds)
 
     createdAt: { type: Date, default: Date.now },

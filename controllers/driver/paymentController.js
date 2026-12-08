@@ -767,7 +767,7 @@ exports.getTransactionHistory = async (req, res, next) => {
             return {
                 ...t.toObject(),
                 walletType: t.type, // asli Wallet type (add / withdrawal / ...)
-                flow: isDebit ? 'withdrawal' : 'earning',
+                flow: isDebit ? 'WithDraw' : 'Earnings',
 
                 // App ke liye display type
                 type: isDebit ? 'Withdraw' : 'Received',

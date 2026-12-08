@@ -4,7 +4,7 @@ const commissionController = require('../../controllers/admin/commissionControll
 const transactionController = require('../../controllers/admin/transactionController');
 const ridesController = require('../../controllers/admin/ridesController');
 const authController = require('../../controllers/admin/authController');
-const { getWithdrawalRequests, approveWithdrawal, rejectWithdrawal, getWithdrawalDetail } = require('../../controllers/admin/Adminwithdrawalcontroller');
+const { getWithdrawalRequests, approveWithdrawal, completeWithdrawalManually, rejectWithdrawal, getWithdrawalDetail } = require('../../controllers/admin/Adminwithdrawalcontroller');
 
 // Protect all routes below with admin auth check
 router.use(authController.checkAdmin);
@@ -26,10 +26,13 @@ router.get('/bookings', ridesController.getBookings);
 // List all withdrawal requests (with filter tabs)
 router.get('/withdrawals', getWithdrawalRequests);
 
-// Approve (process) — triggers Stripe transfer
+// Complete via Stripe transfer (driver ko notification)
 router.post('/withdrawals/:id/approve', approveWithdrawal);
 
-// Reject — cancels and logs reason
+// Complete manually (bank transfer etc. se paid) (driver ko notification)
+router.post('/withdrawals/:id/complete', completeWithdrawalManually);
+
+// Reject — reason ke saath (driver ko notification)
 router.post('/withdrawals/:id/reject', rejectWithdrawal);
 
 // Detail JSON for modal

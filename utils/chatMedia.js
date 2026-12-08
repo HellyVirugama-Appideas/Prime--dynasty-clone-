@@ -8,6 +8,7 @@ const path = require('path');
 const UPLOAD_DIR = path.join(__dirname, '..', 'public', 'uploads', 'chat');
 const MAX_IMAGE = 10 * 1024 * 1024; // 10 MB
 const MAX_AUDIO = 15 * 1024 * 1024; // 15 MB
+const MAX_DOCUMENT = 15 * 1024 * 1024; // 15 MB (base64 ke baad ~20MB, socket limit 25MB ke andar)
 
 const IMAGE_EXT = {
     'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/png': '.png', 'image/webp': '.webp',
@@ -17,6 +18,21 @@ const AUDIO_EXT = {
     'audio/mpeg': '.mp3', 'audio/mp3': '.mp3', 'audio/mp4': '.m4a', 'audio/x-m4a': '.m4a', 'audio/m4a': '.m4a',
     'audio/aac': '.aac', 'audio/wav': '.wav', 'audio/x-wav': '.wav', 'audio/ogg': '.ogg', 'audio/webm': '.webm',
     'audio/3gpp': '.3gp', 'audio/amr': '.amr', 'video/mp4': '.m4a', 'video/webm': '.webm', 'audio/x-caf': '.caf',
+};
+
+const DOCUMENT_EXT = {
+    'application/pdf': '.pdf',
+    'application/msword': '.doc',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+    'application/vnd.ms-excel': '.xls',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
+    'application/vnd.ms-powerpoint': '.ppt',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx',
+    'text/plain': '.txt',
+    'text/csv': '.csv',
+    'application/rtf': '.rtf',
+    'application/zip': '.zip',
+    'application/x-zip-compressed': '.zip',
 };
 
 const baseUrl = () => (process.env.APP_BASE_URL || '').replace(/\/+$/, '');
@@ -60,12 +76,15 @@ function mimeFromDataUri(data) {
  */
 function saveChatMedia({ messageType, data, mimeType, fileName }) {
     const mime = String(mimeType || mimeFromDataUri(data) || '').toLowerCase();
-    const table = messageType === 'image' ? IMAGE_EXT : AUDIO_EXT;
-    const limit = messageType === 'image' ? MAX_IMAGE : MAX_AUDIO;
+    const TABLES = { image: IMAGE_EXT, audio: AUDIO_EXT, document: DOCUMENT_EXT };
+    const LIMITS = { image: MAX_IMAGE, audio: MAX_AUDIO, document: MAX_DOCUMENT };
+    const table = TABLES[messageType];
+    const limit = LIMITS[messageType];
+    if (!table) throw new Error(`Unsupported message type (${messageType})`);
 
     let ext = table[mime];
     if (!ext) {
-        // mime na mile to file name ke extension se try karo
+        // mime na mile (ya application/octet-stream aaye) to file name ke extension se try karo
         const e = path.extname(fileName || '').toLowerCase();
         if (e && Object.values(table).includes(e)) ext = e;
     }
@@ -91,7 +110,8 @@ function saveChatMedia({ messageType, data, mimeType, fileName }) {
 const previewText = (messageType, message) => {
     if (messageType === 'image') return message && message.trim() ? `📷 ${message.trim()}` : '📷 Photo';
     if (messageType === 'audio') return '🎤 Voice message';
+    if (messageType === 'document') return '📄 Document';
     return (message || '').trim();
 };
 
-module.exports = { saveChatMedia, toFullUrl, previewText, UPLOAD_DIR, MAX_IMAGE, MAX_AUDIO };
+module.exports = { saveChatMedia, toFullUrl, previewText, UPLOAD_DIR, MAX_IMAGE, MAX_AUDIO, MAX_DOCUMENT };

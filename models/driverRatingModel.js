@@ -11,6 +11,8 @@ const driverRatingSchema = new mongoose.Schema({
         ref: 'User',
         required: true,
     },
+    // ✅ NEW — rating ab ride ke hisaab se (pehle sirf user+driver ke hisaab se thi)
+    ride: { type: mongoose.Schema.Types.ObjectId, ref: 'Ride', index: true },
     rating: { type: Number, required: [true, 'rating.rating'] },
     comment: String,
     createdAt: { type: Date, default: Date.now },

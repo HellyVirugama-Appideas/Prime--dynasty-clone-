@@ -318,6 +318,7 @@ const driverSchema = new mongoose.Schema(
         ssnLast4: String,
         googleId: String,
         facebookId: String,
+        
         appleId: String,
         address: { type: String, required: [true, 'validation.address'] },
         city: {

@@ -6,6 +6,7 @@
 // const User = require('../models/userModel');
 // const { sendRideNotification } = require('../utils/sendNotification');
 // const generateCode = require('../utils/generateCode');
+// const generateRideOtp = require('../utils/generateRideOtp'); // ✅ NEW — 4 digit ride OTP
 // // ✅ NEW — requestRide ke newRideRequest me book_ride jaisa hi payload bhejne ke liye
 // const FareConfig = require('../models/fareConfigModel');
 // const Type = require('../models/typeModel');
@@ -337,7 +338,7 @@
 //                 const newRide = await Ride.create({
 //                     ...rideReq.toObject(),
 //                     driver: driverId,
-//                     otp: generateCode(6),
+//                     otp: generateRideOtp(), // ✅ 4 digit
 //                     status: rideReq.isSchedule ? 'Upcoming' : 'Ongoing',
 //                     rideStatus: 'start'
 //                 });
@@ -515,8 +516,12 @@
 //                     return socket.emit('trackingError', { message: 'Ride not found' });
 //                 }
 
-//                 if (!['Ongoing', 'start', 'accepted'].includes(ride.status)) {
-//                     console.log(`⚠️  [SEND LIVE TRACKING] WARNING: Ride is not active. Status: ${ride.status}`);
+//                 // ✅ FIX — accept hote hi (status 'Upcoming') live tracking user tak jani chahiye.
+//                 // Pehle sirf Ongoing/start/accepted allowed tha, isliye 'Arrived' API (jo status Ongoing karti hai)
+//                 // call hone ke baad hi user ko location milti thi. Ab sirf khatam ho chuki rides block hoti hain.
+//                 const TRACKING_BLOCKED_STATUSES = ['Completed', 'Cancelled', 'Expired'];
+//                 if (TRACKING_BLOCKED_STATUSES.includes(ride.status)) {
+//                     console.log(`⚠️  [SEND LIVE TRACKING] WARNING: Ride is finished. Status: ${ride.status}`);
 //                     return socket.emit('trackingError', { message: 'Ride is not active anymore' });
 //                 }
 
@@ -1342,8 +1347,12 @@ module.exports = (io) => {
                     return socket.emit('trackingError', { message: 'Ride not found' });
                 }
 
-                if (!['Ongoing', 'start', 'accepted'].includes(ride.status)) {
-                    console.log(`⚠️  [SEND LIVE TRACKING] WARNING: Ride is not active. Status: ${ride.status}`);
+                // ✅ FIX — accept hote hi (status 'Upcoming') live tracking user tak jani chahiye.
+                // Pehle sirf Ongoing/start/accepted allowed tha, isliye 'Arrived' API (jo status Ongoing karti hai)
+                // call hone ke baad hi user ko location milti thi. Ab sirf khatam ho chuki rides block hoti hain.
+                const TRACKING_BLOCKED_STATUSES = ['Completed', 'Cancelled', 'Expired'];
+                if (TRACKING_BLOCKED_STATUSES.includes(ride.status)) {
+                    console.log(`⚠️  [SEND LIVE TRACKING] WARNING: Ride is finished. Status: ${ride.status}`);
                     return socket.emit('trackingError', { message: 'Ride is not active anymore' });
                 }
 
@@ -1503,6 +1512,7 @@ module.exports = (io) => {
                 // Update ride status
                 ride.rideStatus = 'tripStarted';
                 ride.status = 'Ongoing';
+                ride.tripStartedAt = new Date();   // ✅ trip start time (activity duration ke liye)
                 await ride.save();
 
                 console.log('✅ [PICKUP USER] Status Updated to tripStarted');

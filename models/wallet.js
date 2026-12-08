@@ -76,6 +76,15 @@ const walletSchema = new mongoose.Schema(
             ref: 'Admin',
         },
         approvedAt: Date,
+        // Admin ne reject kiya ho to (status 'cancelled' hi rehta he taaki driver app ka status flow na toote)
+        rejectedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Admin',
+        },
+        rejectedAt: Date,
+        // Manual payout (Stripe ke bina) ke liye admin ka reference / note
+        payoutReference: String,
+        adminNote: String,
 
         createdAt: { type: Date, default: Date.now },
         updatedAt: { type: Date, default: Date.now },

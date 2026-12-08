@@ -642,7 +642,6 @@ const corsOptions = {
     optionsSuccessStatus: 200,
 };
 app.options('*', cors(corsOptions));
-
 // caching disabled for every route
 app.use(function (req, res, next) {
     res.set( 

@@ -22,6 +22,11 @@ const addressSchema = new mongoose.Schema({
         type: Boolean,
         default: false,
     },
+    // Home / Work (purane saved addresses me type nahi hoga)
+    type: {
+        type: String,
+        enum: ['Home', 'Work'],
+    },
 });
 
 // Set isSelected to false for all other addresses belonging to the same user

@@ -1453,6 +1453,7 @@
 //     const map = {
 //         start: 'Driver assigned',
 //         wayToPickup: 'Driver is on the way',
+//         arrived: 'Driver has arrived',
 //         tripStarted: 'Trip in progress',
 //         wayToDone: 'Reaching destination',
 //         complete: 'Completed',
@@ -2917,6 +2918,13 @@ exports.getRides = async (req, res, next) => {
                             ? 'Upcoming'
                             : 'Past';
 
+                    // ✅ amount / tip / total (dollars) — tip payment ke time (wallet / cash / card) body me tipAmount se aati hai
+                    const fareAmount = transaction && transaction.amount !== undefined && transaction.amount !== null
+                        ? Number((transaction.amount / 100).toFixed(2))
+                        : Number(ride.estimatedTotal || ride.price || 0);
+                    const tipAmount = Number(ride.tipAmount || (transaction?.tipAmount ? transaction.tipAmount / 100 : 0) || 0);
+                    const totalAmount = Number((fareAmount + tipAmount).toFixed(2));
+
                     return {
                         ...ride,
                         rideMode,
@@ -2926,7 +2934,10 @@ exports.getRides = async (req, res, next) => {
                         paymentMethod,
                         paymentImage,
                         paymentStatus: transaction?.status || null,
-                        amount: transaction?.amount || null,
+                        amount: transaction?.amount || null,          // purana field (cents) — change nahi kiya
+                        tipAmount,                                     // ✅ tip alag (dollars)
+                        totalAmount,                                   // ✅ amount + tip (dollars)
+                        paymentSummary: { amount: fareAmount, tip: tipAmount, total: totalAmount },
                         scheduledTime: ride.isSchedule ? ride.scheduleTime : null,
                         tripDate,
                         rideGroup,
@@ -3078,15 +3089,36 @@ exports.getRides = async (req, res, next) => {
 
 exports.addRating = async (req, res, next) => {
     try {
-        const { driverId, rating: newRating, comment } = req.body;
+        // ✅ rideId (optional): bheja to rating us ride ki hogi (Trip Completed screen).
+        //    Nahi bheja to purana behaviour: user+driver ki ek rating update hoti hai.
+        const { driverId, rideId, rating: newRating, comment } = req.body;
 
-        let updatedRating = await Rating.findOne({ driver: driverId, user: req.user.id });
+        let driverIdToUse = driverId;
+        let updatedRating;
 
-        if (updatedRating) {
-            updatedRating.rating = newRating;
-            updatedRating.comment = comment;
+        if (rideId) {
+            const rideDoc = await Ride.findOne({ _id: rideId, user: req.user.id }).select('driver status');
+            if (!rideDoc) return next(createError.NotFound('Ride not found.'));
+            if (rideDoc.status !== 'Completed') return next(createError.BadRequest('You can rate only after the trip is completed.'));
+            if (!rideDoc.driver) return next(createError.BadRequest('No driver found for this ride.'));
+            if (driverId && String(rideDoc.driver) !== String(driverId)) return next(createError.BadRequest('driverId does not match this ride.'));
+
+            driverIdToUse = String(rideDoc.driver);
+            updatedRating = await Rating.findOne({ ride: rideId, user: req.user.id });
+            if (updatedRating) {
+                updatedRating.rating = newRating;
+                updatedRating.comment = comment;
+            } else {
+                updatedRating = new Rating({ driver: driverIdToUse, user: req.user.id, ride: rideId, rating: newRating, comment });
+            }
         } else {
-            updatedRating = new Rating({ driver: driverId, user: req.user.id, rating: newRating, comment });
+            updatedRating = await Rating.findOne({ driver: driverId, user: req.user.id, ride: { $exists: false } });
+            if (updatedRating) {
+                updatedRating.rating = newRating;
+                updatedRating.comment = comment;
+            } else {
+                updatedRating = new Rating({ driver: driverId, user: req.user.id, rating: newRating, comment });
+            }
         }
         await updatedRating.save();
 
@@ -3095,13 +3127,13 @@ exports.addRating = async (req, res, next) => {
             { $group: { _id: '$driver', averageRating: { $avg: '$rating' } } },
         ]).then(averageRatings => {
             const averageRating = averageRatings[0].averageRating.toFixed(1);
-            Driver.findByIdAndUpdate(driverId, { rating: averageRating }).exec();
+            Driver.findByIdAndUpdate(driverIdToUse, { rating: averageRating }).exec();
         });
 
         res.json({ code: '1', message: req.t('rating.added'), rating: updatedRating });
     } catch (error) {
         if (error.name == 'CastError')
-            return next(createError.BadRequest('Invalid driverId.'));
+            return next(createError.BadRequest('Invalid driverId or rideId.'));
         next(error);
     }
 };
@@ -3421,6 +3453,39 @@ const uhTypeFilter = (type, now) => {
     return {}; // all
 };
 
+// Trip ka asli distance + duration
+//  - duration : asli (tripStartedAt / arrivedAt -> completedAt); na ho to distance se estimate (30 km/h).
+//  - ride.time driver -> pickup ka ETA text hota hai ("less than a minute away"), usse parse karne par null aata tha.
+const uhTripMetrics = ride => {
+    const c = [ride.pickupLat, ride.pickupLng, ride.endLat, ride.endLng].map(Number);
+    const hasCoords = c.every(n => Number.isFinite(n) && n !== 0);
+    const km = hasCoords
+        ? Number((geolib.getDistance({ latitude: c[0], longitude: c[1] }, { latitude: c[2], longitude: c[3] }) / 1000).toFixed(2))
+        : null;
+
+    let seconds = km ? Math.max(60, Math.round((km / 30) * 3600)) : null;
+    let type = seconds ? 'estimated' : null;
+
+    const startedFrom = ride.tripStartedAt || ride.arrivedAt;
+    if (startedFrom && ride.completedAt) {
+        const actual = Math.round((new Date(ride.completedAt) - new Date(startedFrom)) / 1000);
+        if (actual >= 60 && actual <= 12 * 3600) {
+            seconds = actual;
+            type = 'actual';
+        }
+    }
+
+    // Coordinates na hon to purana ride.time text last fallback
+    if (!seconds) {
+        const parsed = uhDurationSeconds(ride.time);
+        if (parsed) {
+            seconds = parsed;
+            type = 'estimated';
+        }
+    }
+    return { km, seconds, type };
+};
+
 // Ride ka card / detail ka common data
 const uhBuildItem = ({ ride, tx, fare, myRating, tz, todayKey, req }) => {
     const isActive = ['Upcoming', 'Ongoing'].includes(ride.status);
@@ -3435,9 +3500,11 @@ const uhBuildItem = ({ ride, tx, fare, myRating, tz, todayKey, req }) => {
     const p = uhParts(tripDate, tz);
     const dateKey = uhDateKey(p);
 
-    const durationSeconds = uhDurationSeconds(ride.time);
-    const km = uhDistanceKm(ride.distance);
-    const distanceKm = km !== null ? Number(km.toFixed(1)) : fare.distanceKm;
+    const metrics = uhTripMetrics(ride);
+    const durationSeconds = metrics.seconds;
+    const durationType = metrics.type;
+    const km = metrics.km !== null ? metrics.km : uhDistanceKm(ride.distance);
+    const distanceKm = km !== null && km !== undefined ? Number(Number(km).toFixed(1)) : fare.distanceKm;
 
     const paymentRaw = tx?.paymentMethod || tx?.source || tx?.method || ride.paymentMethod || null;
     const amountPaid = uhMoney(tx?.amount);
@@ -3479,6 +3546,7 @@ const uhBuildItem = ({ ride, tx, fare, myRating, tz, todayKey, req }) => {
         // Trip
         duration: uhFormatDuration(durationSeconds),
         durationSeconds,
+        durationType, // 'actual' | 'estimated'
         distance: distanceKm !== null && distanceKm !== undefined ? `${Number(distanceKm).toFixed(1)} km` : null,
         distanceKm,
 
@@ -3742,4 +3810,4 @@ exports.getRideHistoryDetail = async (req, res, next) => {
         console.error('getRideHistoryDetail error:', error);
         next(error);
     }
-};
+}

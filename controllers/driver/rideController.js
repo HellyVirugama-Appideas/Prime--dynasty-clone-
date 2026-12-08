@@ -115,10 +115,10 @@
 //     let total = Number(doc.estimatedTotal) || 0;
 //     let tripType = doc.tripType || null;
 //     let distanceKm = null;
- 
+
 //     const coords = [doc.pickupLat, doc.pickupLng, doc.endLat, doc.endLng].map(Number);
 //     const hasCoords = coords.every((n) => Number.isFinite(n) && n !== 0);
- 
+
 //     if (hasCoords) {
 //         distanceKm = Number(
 //             (
@@ -129,7 +129,7 @@
 //             ).toFixed(2)
 //         );
 //     }
- 
+
 //     if (!total && hasCoords) {
 //         const cfg = fareConfig || (await getActiveFareConfig(FareConfig));
 //         const f = calculateFare({ distanceKm, fareConfig: cfg });
@@ -137,9 +137,9 @@
 //         total = f.estimatedTotal;
 //         tripType = tripType || f.tripType;
 //     }
- 
+
 //     if (!total) total = Number(doc.price) || 0;
- 
+
 //     return {
 //         tripType,
 //         distanceKm,
@@ -1055,15 +1055,15 @@
 //     try {
 //         const { rideId } = req.body;
 //         const driverId = req.driver.id;
- 
+
 //         console.log('========== COMPLETE RIDE API CALLED ==========');
 //         console.log('Ride ID:', rideId);
 //         console.log('Driver ID:', driverId);
- 
+
 //         if (!rideId) {
 //             return next(createError.BadRequest('rideId is required'));
 //         }
- 
+
 //         // 1. Find the ride
 //         const ride = await Ride.findById(rideId)
 //             .populate('user', 'name phone fcmToken')
@@ -1071,18 +1071,18 @@
 //                 path: 'driver',
 //                 select: 'name phone'
 //             });
- 
+
 //         if (!ride) {
 //             console.log('❌ Ride not found');
 //             return next(createError.NotFound('Ride not found'));
 //         }
- 
+
 //         // 2. Check if this driver is assigned to this ride
 //         if (ride.driver._id.toString() !== driverId.toString()) {
 //             console.log('❌ Unauthorized: Driver is not assigned to this ride');
 //             return next(createError.Forbidden('You are not authorized to complete this ride'));
 //         }
- 
+
 //         // 3. Check current status
 //         if (ride.status === 'Completed') {
 //             console.log('⚠️ Ride is already completed');
@@ -1091,28 +1091,28 @@
 //                 message: 'Ride is already completed'
 //             });
 //         }
- 
+
 //         if (!['Ongoing', 'wayToPickup', 'tripStarted', 'start'].includes(ride.rideStatus)) {
 //             console.log('⚠️ Ride cannot be completed in current state:', ride.rideStatus);
 //             return next(createError.BadRequest('Ride cannot be completed at this stage'));
 //         }
- 
+
 //         console.log('✅ Ride validation passed. Completing ride...');
- 
+
 //         // 4. Update Ride
 //         ride.status = 'Completed';
 //         ride.rideStatus = 'wayToDone';
 //         ride.completedAt = new Date(); // rideModel.js me `completedAt: Date` field hona zaroori hai
- 
+
 //         await ride.save();
- 
+
 //         console.log('✅ Ride status updated to Completed');
- 
+
 //         // ★★★ USER PROGRESS OFFERS + REWARD AUTO APPLY ★★★
 //         try {
 //             await updateOfferProgress(ride.user._id, ride);
 //             console.log('✅ Offer progress updated');
- 
+
 //             // Target pura hua to reward user ke wallet me apne aap credit + history entry
 //             await autoApplyProgressRewards(ride.user._id);
 //             console.log('✅ Rewards auto applied');
@@ -1130,7 +1130,7 @@
 //         } catch (referralErr) {
 //             console.error('❌ referral bonus error (ride still completed):', referralErr);
 //         }
- 
+
 //         // ★★★ DRIVER INCENTIVES & BONUS — milestone reach hua to driver wallet me reward ★★★
 //         try {
 //             await processRideCompletion(driverId, ride);
@@ -1138,7 +1138,7 @@
 //         } catch (incentiveErr) {
 //             console.error('❌ processRideCompletion error (ride still completed):', incentiveErr);
 //         }
- 
+
 //         // ★★★ FARE DETAILS ("Your last trip" screen) ★★★
 //         let fareDetails;
 //         try {
@@ -1156,14 +1156,14 @@
 //                 currency: '₹',
 //             };
 //         }
- 
+
 //         // 5. Change Driver Status to Online
 //         await Driver.findByIdAndUpdate(driverId, {
 //             status: 'online'
 //         });
- 
+
 //         console.log('✅ Driver status changed to online');
- 
+
 //         // 6. Send Notification via FCM
 //         if (ride.user?.fcmToken) {
 //             await sendRideNotification(ride.user.fcmToken, {
@@ -1179,7 +1179,7 @@
 //         } else {
 //             console.warn('⚠️ User FCM token not found');
 //         }
- 
+
 //         // 7. Send Real-time Socket Notification to User (with fare details)
 //         if (global.io) {
 //             global.io.to(ride.user._id.toString()).emit('rideCompleted', {
@@ -1193,7 +1193,7 @@
 //             });
 //             console.log('✅ Socket event rideCompleted sent to user');
 //         }
- 
+
 //         // 8. Send Socket to Driver (confirmation with fare details)
 //         if (global.io) {
 //             global.io.to(driverId.toString()).emit('rideCompleteSuccess', {
@@ -1204,9 +1204,9 @@
 //                 fareDetails,
 //             });
 //         }
- 
+
 //         console.log('========== RIDE COMPLETED SUCCESSFULLY ==========\n');
- 
+
 //         // 9. Return response with fare details
 //         return res.json({
 //             code: '1',
@@ -1219,13 +1219,13 @@
 //             },
 //             fareDetails,
 //         });
- 
+
 //     } catch (error) {
 //         console.error('❌ completeRide Error:', error);
 //         next(error);
 //     }
 // };
- 
+
 
 // const updateOfferProgress = async (userId, ride) => {
 //     const now = new Date();
@@ -1665,6 +1665,7 @@
 //         next(error);
 //     }
 // };
+
 const createError = require('http-errors');
 const multilingual = require('../../utils/multilingual');
 const { sendRideNotification } = require('../../utils/sendNotification');
@@ -1848,6 +1849,12 @@ const actTime = (p) => {
     return `${h12}:${actPad(p.mi)} ${p.h >= 12 ? 'pm' : 'am'}`;
 };
 
+// ✅ Figma jaisa: 15:00 -> "03:00 PM"
+const actTimeFigma = (p) => {
+    const h12 = p.h % 12 === 0 ? 12 : p.h % 12;
+    return `${actPad(h12)}:${actPad(p.mi)} ${p.h >= 12 ? 'PM' : 'AM'}`;
+};
+
 // "33 min 45 sec" / "1 hr 5 mins" / "00:45:10" / "45" (minutes) -> seconds
 const actDurationSeconds = (value) => {
     if (value === undefined || value === null) return 0;
@@ -1903,7 +1910,10 @@ const actCapitalize = (t) => (t ? String(t).charAt(0).toUpperCase() + String(t).
 // ---------------------------------------------------------------------
 exports.getRides = async (req, res, next) => {
     try {
-        const tzRaw = req.query.tzOffset;
+        // ✅ timezone: ?tzOffset=330 (minutes, UTC se aage) — nahi bheja to .env DEFAULT_TZ_OFFSET_MINUTES, wo bhi nahi to server local
+        const tzRaw = req.query.tzOffset !== undefined && req.query.tzOffset !== ''
+            ? req.query.tzOffset
+            : process.env.DEFAULT_TZ_OFFSET_MINUTES;
         const tz =
             tzRaw !== undefined && tzRaw !== '' && Number.isFinite(Number(tzRaw))
                 ? Number(tzRaw)
@@ -1911,6 +1921,7 @@ exports.getRides = async (req, res, next) => {
 
         const rides = await Ride.find({ driver: req.driver.id })
             .populate('user', 'name profile phone')
+            .populate('type', 'en.name')            // ✅ vehicle type name (Prime / Economy)
             .select('-driver -__v -otp')
             .sort('-_id');
 
@@ -1935,15 +1946,29 @@ exports.getRides = async (req, res, next) => {
             const fare = await getRideFareDetails(ride, fareConfig);
 
             // Trip date: complete hui ho to completedAt, schedule ride ho to scheduleTime, warna createdAt
+            // ✅ PROPER TIME: scheduled ride → scheduleTime, warna trip shuru hone ka time (tripStartedAt → createdAt)
             const tripDate = new Date(
-                ride.completedAt || (ride.isSchedule && ride.scheduleTime) || ride.createdAt || Date.now()
+                (ride.isSchedule && ride.scheduleTime) || ride.tripStartedAt || ride.createdAt || ride.completedAt || Date.now()
             );
             const p = actParts(tripDate, tz);
             const dateKey = actDateKey(p);
 
-            const durationSeconds = actDurationSeconds(ride.time);
-            const km = actDistanceKm(ride.distance);
-            const distanceKm = km !== null ? Number(km.toFixed(1)) : fare.distanceKm;
+            // ✅ DISTANCE: pickup → drop (coordinates se). Purana ride.distance driver app ne accept ke time
+            //    bheja tha (driver → pickup), isliye trip ka distance galat ("92 km") aata tha.
+            const distanceKm = fare.distanceKm !== null && fare.distanceKm !== undefined
+                ? Number(fare.distanceKm.toFixed(1))
+                : null;
+
+            // ✅ DURATION: asli (tripStartedAt/arrivedAt → completedAt), na ho to distance se estimate (30 km/h).
+            //    Purana ride.time bhi driver → pickup ka time tha.
+            const estimatedSeconds = distanceKm ? Math.max(60, Math.round((distanceKm / 30) * 3600)) : 0;
+            const startedFrom = ride.tripStartedAt || ride.arrivedAt;
+            let durationSeconds = estimatedSeconds;
+            let durationType = distanceKm ? 'estimated' : null;
+            if (startedFrom && ride.completedAt) {
+                const actual = Math.round((new Date(ride.completedAt) - new Date(startedFrom)) / 1000);
+                if (actual >= 60 && actual <= 12 * 3600) { durationSeconds = actual; durationType = 'actual'; }
+            }
 
             const paymentMethodRaw =
                 transaction?.source || transaction?.paymentMethod || transaction?.method || ride.paymentMethod || null;
@@ -1954,25 +1979,41 @@ exports.getRides = async (req, res, next) => {
                     : null;
 
             // ✅ Activity card + Trip Details screen ka data
+            // ✅ tip (dollars) — user ne payment ke time tipAmount bheja ho to
+            const tipAmount = Number(ride.tipAmount || (transaction?.tipAmount ? transaction.tipAmount / 100 : 0) || 0);
+            const totalAmount = Number(((fare.total || 0) + tipAmount).toFixed(2));
+
             const item = {
                 rideId: ride.id,
                 status: ride.status,
                 rideStatus: ride.rideStatus,
 
-                tripDate,
+                tripDate,                                   // ISO (UTC) — app apne local time me convert kar sakta hai
+                completedAt: ride.completedAt || null,
                 date: dateKey,
                 dateTitle: dateKey === todayKey
                     ? 'Today'
                     : `${ACT_DAYS[p.wd]}, ${ACT_MONTHS[p.mo]} ${p.d}`,
-                tripTime: actTime(p), // "12:14 pm" (ride.time purana duration field alag rehta hai)
+                tripTime: actTime(p), // "12:14 pm" (purana format)
+                time12: actTimeFigma(p),                                        // ✅ "03:00 PM"
+                dateTime: `${ACT_DAYS[p.wd]}, ${ACT_MONTHS[p.mo]} ${p.d}, ${actTimeFigma(p)}`, // ✅ "Thu, Jun 15, 03:00 PM" (Figma card heading)
+                vehicleType: ride.type?.en?.name || null,                       // ✅ "Prime" / "Economy"
+                isScheduled: !!ride.isSchedule,
+                badge: ride.isSchedule ? 'Scheduled' : null,                    // ✅ Figma ka "Scheduled" tag
+                section: (['Completed', 'Cancelled', 'Expired'].includes(ride.status)) ? 'Past' : 'Upcoming',
 
                 total: fare.total,
+                tipAmount,                                   // ✅ tip alag
+                totalAmount,                                 // ✅ amount + tip
+                paymentSummary: { amount: fare.total, tip: tipAmount, total: totalAmount },
                 earn: fare.total,
                 driverEarning,
-                currency: fare.currency,
+                driverEarningWithTip: driverEarning !== null ? Number((driverEarning + tipAmount).toFixed(2)) : null,
+                currency: process.env.CURRENCY_SYMBOL || fare.currency,
 
                 duration: actFormatDuration(durationSeconds), // "33 min 45 sec"
                 durationSeconds,
+                durationType,                                 // 'actual' | 'estimated'
                 distance: distanceKm !== null && distanceKm !== undefined ? `${distanceKm.toFixed(1)} km` : null, // "6.4 km"
                 distanceKm,
 
@@ -2032,8 +2073,16 @@ exports.getRides = async (req, res, next) => {
         });
 
         // ✅ Purani flat list (backward compatible) + naye fields
+        // ✅ Figma: "Upcoming" aur "Past" sections (Upcoming me jo jaldi hai wo pehle; Past me nayi ride pehle)
+        const sections = ['Upcoming', 'Past'].map((title) => {
+            const list = items.filter(({ item }) => item.section === title).map(({ item }) => item);
+            list.sort((x, y) => (title === 'Upcoming' ? new Date(x.tripDate) - new Date(y.tripDate) : new Date(y.tripDate) - new Date(x.tripDate)));
+            return { title, count: list.length, rides: list };
+        });
+
         const updatedRides = items.map(({ item, ride, transaction }) => ({
             ...ride.toObject(),
+            type: ride.type?._id || ride.type,          // type id pehle jaisa (populate ke baad object ban jata)
             ...item,
 
             driverId: req.driver.id,
@@ -2051,6 +2100,7 @@ exports.getRides = async (req, res, next) => {
             code: '1',
             message: req.t('success'),
             activity: groups,
+            sections,                                   // ✅ [{ title: 'Upcoming', rides }, { title: 'Past', rides }]
             rides: updatedRides,
         });
     } catch (error) {
@@ -2093,6 +2143,7 @@ exports.verifyRideOTP = async (req, res, next) => {
         // Driver "arrived" ke baad OTP verify hua = trip start. Pehle jaisa flow (arrived ke bina) 'start' hi rehta hai.
         const cameFromArrived = ride.rideStatus === 'arrived';
         ride.rideStatus = cameFromArrived ? 'tripStarted' : 'start';
+        if (cameFromArrived) ride.tripStartedAt = new Date();   // ✅ trip start time (duration ke liye)
         await ride.save();
         console.log(`   ✅ OTP verified | rideStatus → ${ride.rideStatus}`);
 
@@ -3229,6 +3280,27 @@ const histRange = ({ filter, startDate, endDate }, tz) => {
     return { ok: true, start: null, end: null }; // koi date filter nahi
 };
 
+// ✅ Trip ka asli distance + duration (ride-history list / detail / summary teeno me yahi)
+//    - distance : pickup → drop (coordinates se). ride.distance driver app ne accept ke time bheja tha (driver → pickup).
+//    - duration : asli (tripStartedAt / arrivedAt → completedAt); na ho to distance se estimate (30 km/h).
+//      ride.time bhi driver → pickup ka text hota hai ("less than a minute away"), usse parse karne par null aata tha.
+const actTripMetrics = (ride) => {
+    const c = [ride.pickupLat, ride.pickupLng, ride.endLat, ride.endLng].map(Number);
+    const hasCoords = c.every(n => Number.isFinite(n) && n !== 0);
+    const km = hasCoords
+        ? Number((geolib.getDistance({ latitude: c[0], longitude: c[1] }, { latitude: c[2], longitude: c[3] }) / 1000).toFixed(2))
+        : null;
+
+    let seconds = km ? Math.max(60, Math.round((km / 30) * 3600)) : null;
+    let type = seconds ? 'estimated' : null;
+    const startedFrom = ride.tripStartedAt || ride.arrivedAt;
+    if (startedFrom && ride.completedAt) {
+        const actual = Math.round((new Date(ride.completedAt) - new Date(startedFrom)) / 1000);
+        if (actual >= 60 && actual <= 12 * 3600) { seconds = actual; type = 'actual'; }
+    }
+    return { km, seconds, type };
+};
+
 // Ek ride ka card / detail ka common data
 const buildHistoryItem = ({ ride, transaction, fare, tz, todayKey, req }) => {
     const tripDate = new Date(
@@ -3237,9 +3309,12 @@ const buildHistoryItem = ({ ride, transaction, fare, tz, todayKey, req }) => {
     const p = actParts(tripDate, tz);
     const dateKey = actDateKey(p);
 
-    const durationSeconds = actDurationSeconds(ride.time);
-    const km = actDistanceKm(ride.distance);
-    const distanceKm = km !== null ? Number(km.toFixed(1)) : fare.distanceKm;
+    const metrics = actTripMetrics(ride);
+    const durationSeconds = metrics.seconds;
+    const durationType = metrics.type;
+    const distanceKm = metrics.km !== null
+        ? Number(metrics.km.toFixed(1))
+        : (fare.distanceKm !== null && fare.distanceKm !== undefined ? Number(Number(fare.distanceKm).toFixed(1)) : null);
 
     const isCompleted = ride.status === 'Completed';
 
@@ -3277,6 +3352,7 @@ const buildHistoryItem = ({ ride, transaction, fare, tz, todayKey, req }) => {
         // Duration / distance
         duration: actFormatDuration(durationSeconds), // "33 min 45 sec"
         durationSeconds,
+        durationType,                                 // 'actual' | 'estimated'
         distance: distanceKm !== null && distanceKm !== undefined ? `${Number(distanceKm).toFixed(1)} km` : null,
         distanceKm,
 
@@ -3415,8 +3491,9 @@ exports.getRideHistory = async (req, res, next) => {
             summary.totalEarning += tx?.driverAmount
                 ? tx.driverAmount / 100
                 : Number(r.estimatedTotal) || Number(r.price) || 0;
-            summary.totalKm += actDistanceKm(r.distance) || 0;
-            summary.totalMinutes += actDurationSeconds(r.time) / 60;
+            const tm = actTripMetrics(r);          // ✅ coordinates + timestamps se
+            summary.totalKm += tm.km || 0;
+            summary.totalMinutes += (tm.seconds || 0) / 60;
         });
 
         const totalMinutes = Math.round(summary.totalMinutes);

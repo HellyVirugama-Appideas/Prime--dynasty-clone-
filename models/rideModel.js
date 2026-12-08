@@ -57,7 +57,14 @@ const rideSchema = new mongoose.Schema({
     scheduleTime: Date,
     createdAt: { type: Date, default: Date.now },
     completedAt: { type: Date }, // driver ride complete karta hai tab set hota hai
+    tripStartedAt: { type: Date }, // ✅ NEW — OTP verify hone par trip shuru (duration ke liye)
     arrivedAt: { type: Date },   // ✅ NEW — driver ne 'Arrived' button dabaya tab set hota hai
+    paymentRequestedAt: { type: Date }, // ✅ NEW — driver ne 'Collect Payment' dabaya tab set hota hai
+
+    // ✅ NEW — Tip (Trip Completed screen)
+    tipAmount: { type: Number, default: 0 },          // dollars
+    tipPaymentMethod: { type: String, enum: ['wallet', 'cash'] },
+    tippedAt: { type: Date },
 
     // NAYA CODE:
     cancellationReason: String,

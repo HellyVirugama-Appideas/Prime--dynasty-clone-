@@ -1,87 +1,86 @@
 <!DOCTYPE html>
 <html class="loading" lang="en" data-textdirection="ltr">
+
 <head>
     <%- include('_layouts/head') %>
     <title>Withdrawal Requests | <%= title %></title>
+    <link rel="stylesheet" type="text/css" href="/app-assets/vendors/data-tables/css/jquery.dataTables.min.css">
+    <link rel="stylesheet" type="text/css" href="/app-assets/vendors/data-tables/extensions/responsive/css/responsive.dataTables.min.css">
+    <link rel="stylesheet" type="text/css" href="/app-assets/vendors/data-tables/css/select.dataTables.min.css">
+    <link rel="stylesheet" type="text/css" href="/app-assets/css/pages/data-tables.css">
     <style>
-        .tab-btn {
-            padding: 8px 20px; border-radius: 30px; border: 2px solid #e0e0e0;
-            font-weight: 600; font-size: 0.85rem; cursor: pointer;
-            text-decoration: none; color: #555; background: #fff; transition: all .2s;
-            display: inline-block;
-        }
-        .tab-btn.active, .tab-btn:hover {
-            background: linear-gradient(135deg, #667eea, #764ba2);
-            color: white; border-color: transparent;
-        }
-        .summary-cards { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 24px; }
-        .summary-card {
-            flex: 1; min-width: 140px; border-radius: 12px; padding: 16px 18px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.07);
-        }
-        .summary-card p { margin: 0; font-size: 0.8rem; }
-        .summary-card h5 { margin: 6px 0 0; font-size: 1.35rem; font-weight: 700; }
+        .status-text { font-weight: 600; text-transform: capitalize; }
+        .st-pending    { color: #ef6c00; }
+        .st-processing { color: #1565c0; }
+        .st-completed  { color: #2e7d32; }
+        .st-rejected   { color: #c62828; }
+        .st-failed     { color: #c62828; }
+        .st-cancelled  { color: #757575; }
 
-        .badge-pill {
-            display: inline-block; padding: 3px 12px; border-radius: 20px;
-            font-size: 0.75rem; font-weight: 700; text-transform: capitalize;
-        }
-        .badge-pending    { background: #fff8e1; color: #f57f17; }
-        .badge-processing { background: #e3f2fd; color: #1565c0; }
-        .badge-completed  { background: #e8f5e9; color: #2e7d32; }
-        .badge-failed     { background: #ffebee; color: #c62828; }
-        .badge-cancelled  { background: #f5f5f5; color: #616161; }
+        .action-icons { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+        .action-icons i { font-size: 20px; }
 
-        .action-btn {
-            display: inline-block; padding: 5px 14px; border-radius: 20px;
-            font-size: 0.8rem; font-weight: 600; cursor: pointer;
-            border: none; transition: all .15s; text-decoration: none;
+        /* Top summary cards: simple white cards with a thin coloured left edge */
+        .wd-card {
+            display: block; background: #fff; border: 1px solid #e6e6e6; border-left: 4px solid #bdbdbd;
+            border-radius: 6px; padding: 12px 16px; color: #333; transition: box-shadow .15s;
         }
-        .btn-approve { background: #e8f5e9; color: #2e7d32; }
-        .btn-approve:hover { background: #2e7d32; color: white; }
-        .btn-reject  { background: #ffebee; color: #c62828; }
-        .btn-reject:hover  { background: #c62828; color: white; }
-        .btn-detail  { background: #f3e5f5; color: #6a1b9a; }
-        .btn-detail:hover  { background: #6a1b9a; color: white; }
+        .wd-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.10); }
+        .wd-card.active { box-shadow: 0 2px 8px rgba(0,0,0,0.14); background: #fafafa; }
+        .wd-card .lbl { font-size: 0.8rem; color: #777; margin: 0; }
+        .wd-card .num { font-size: 1.6rem; font-weight: 700; line-height: 1.3; margin: 2px 0 0; }
+        .wd-card .sub { font-size: 0.75rem; color: #999; margin: 0; min-height: 1em; }
+        .c-pending    { border-left-color: #ef6c00; }
+        .c-processing { border-left-color: #1e88e5; }
+        .c-completed  { border-left-color: #43a047; }
+        .c-rejected   { border-left-color: #e53935; }
+        .c-failed     { border-left-color: #8e24aa; }
+        .c-cancelled  { border-left-color: #9e9e9e; }
 
-        .no-data { text-align: center; padding: 48px; color: #aaa; }
-        .no-data i { font-size: 3rem; display: block; margin-bottom: 10px; }
+        /* Filter tabs: plain text with underline on the active one */
+        .wd-tabs { display: flex; flex-wrap: wrap; gap: 4px 22px; border-bottom: 1px solid #e6e6e6; margin: 4px 0 18px; }
+        .wd-tabs a {
+            padding: 8px 2px; color: #666; font-weight: 600; font-size: 0.9rem;
+            border-bottom: 2px solid transparent; margin-bottom: -1px;
+        }
+        .wd-tabs a:hover { color: #333; }
+        .wd-tabs a.active { color: #6a1b9a; border-bottom-color: #6a1b9a; }
+        .wd-tabs .cnt { color: #999; font-weight: 400; margin-left: 4px; }
 
-        /* Modal */
-        .modal-overlay {
-            display: none; position: fixed; inset: 0;
-            background: rgba(0,0,0,0.45); z-index: 1000;
-            align-items: center; justify-content: center;
-        }
-        .modal-overlay.open { display: flex; }
-        .modal-box {
-            background: white; border-radius: 16px; padding: 28px 32px;
-            width: 100%; max-width: 480px; box-shadow: 0 8px 40px rgba(0,0,0,0.18);
-        }
-        .modal-box h5 { margin: 0 0 18px; font-size: 1.1rem; font-weight: 700; }
-        .modal-box .field { margin-bottom: 12px; }
-        .modal-box label { font-size: 0.8rem; color: #777; display: block; margin-bottom: 4px; }
-        .modal-box input, .modal-box textarea {
-            width: 100%; padding: 8px 12px; border: 1.5px solid #e0e0e0;
-            border-radius: 8px; font-size: 0.9rem; font-family: inherit;
-            box-sizing: border-box;
-        }
-        .modal-box textarea { resize: vertical; min-height: 80px; }
-        .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
-        .modal-actions .btn { border-radius: 20px; font-weight: 600; font-size: 0.88rem; }
-        .driver-meta { font-size: 0.8rem; color: #777; }
-
-        /* Detail modal */
-        .detail-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f0f0f0; font-size: 0.88rem; }
-        .detail-row:last-child { border-bottom: none; }
-        .detail-label { color: #777; }
-        .detail-value { font-weight: 600; }
+        .modal .info-row { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid #eee; }
+        .modal .info-row:last-child { border-bottom: none; }
+        .modal .info-label { color: #777; }
+        .modal .info-value { font-weight: 600; text-align: right; word-break: break-all; max-width: 62%; }
+        .modal .modal-note { font-size: 0.85rem; color: #777; margin-top: 12px; }
     </style>
 </head>
 
 <body class="vertical-layout page-header-light vertical-menu-collapsible vertical-dark-menu preload-transitions 2-columns"
     data-open="click" data-menu="vertical-dark-menu" data-col="2-columns">
+
     <%- include('_layouts/sidenavbar') %>
+
+    <%
+        const CUR = (typeof cur !== 'undefined' && cur) ? cur : '$';
+        const returnTo = '/admin/withdrawals?status=' + encodeURIComponent(filterStatus);
+        const filters = [
+            ['all', 'All', totalCount],
+            ['pending', 'Pending', summary.pending],
+            ['processing', 'Processing', summary.processing],
+            ['completed', 'Completed', summary.completed],
+            ['rejected', 'Rejected', summary.rejected],
+            ['failed', 'Failed', summary.failed],
+            ['cancelled', 'Cancelled', summary.cancelled]
+        ];
+        const cards = [
+            ['pending', 'Pending', summary.pending, CUR + pendingAmount + ' awaiting'],
+            ['processing', 'Processing', summary.processing, ''],
+            ['completed', 'Completed', summary.completed, CUR + completedAmount + ' paid out'],
+            ['rejected', 'Rejected', summary.rejected, ''],
+            ['failed', 'Failed', summary.failed, ''],
+            ['cancelled', 'Cancelled', summary.cancelled, 'by driver']
+        ];
+    %>
 
     <div id="main">
         <div class="row">
@@ -89,284 +88,297 @@
                 <div class="container">
                     <div class="row">
                         <div class="col s12 m6 l6">
-                            <h5 class="breadcrumbs-title mt-0 mb-0">Withdrawal Requests</h5>
-                        </div>
-                        <div class="col s12 m6 l6 right-align-md">
-                            <ol class="breadcrumbs mb-0">
-                                <li class="breadcrumb-item"><a href="/admin">Home</a></li>
-                                <li class="breadcrumb-item active">Withdrawal Requests</li>
-                            </ol>
+                            <h5 class="breadcrumbs-title mt-0 mb-0"><span>Withdrawal Requests</span></h5>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div class="container" style="margin-top: 26px;">
-                <div class="row"><div class="col s12"><%- messages('messages', locals) %></div></div>
+            <div class="col s12">
+                <div class="container">
+                    <div class="section section-data-tables">
+                        <div class="row">
+                            <div class="col s12">
+                                <div class="card">
+                                    <div class="card-content">
+                                        <%- messages('messages', locals) %>
 
-                <!-- Summary Cards -->
-                <div class="summary-cards">
-                    <div class="summary-card" style="background: linear-gradient(135deg,#fff8e1,#ffe082); color: #5d4037;">
-                        <p style="color:#795548;">Pending</p>
-                        <h5><%= summary.pending %> <small style="font-size:0.75rem;font-weight:400;">requests</small></h5>
-                        <p style="margin-top:4px; font-size:0.78rem; color:#795548;">₹<%= pendingAmount %> awaiting</p>
-                    </div>
-                    <div class="summary-card" style="background: linear-gradient(135deg,#e3f2fd,#90caf9); color:#0d3c61;">
-                        <p style="color:#1565c0;">Processing</p>
-                        <h5><%= summary.processing %></h5>
-                    </div>
-                    <div class="summary-card" style="background: linear-gradient(135deg,#e8f5e9,#a5d6a7); color:#1b5e20;">
-                        <p style="color:#2e7d32;">Completed</p>
-                        <h5><%= summary.completed %> <small style="font-size:0.75rem;font-weight:400;">paid out</small></h5>
-                        <p style="margin-top:4px; font-size:0.78rem; color:#388e3c;">₹<%= completedAmount %> total</p>
-                    </div>
-                    <div class="summary-card" style="background: linear-gradient(135deg,#ffebee,#ef9a9a); color:#7f0000;">
-                        <p style="color:#c62828;">Failed</p>
-                        <h5><%= summary.failed %></h5>
-                    </div>
-                    <div class="summary-card" style="background: linear-gradient(135deg,#f5f5f5,#e0e0e0); color:#333;">
-                        <p style="color:#616161;">Cancelled</p>
-                        <h5><%= summary.cancelled %></h5>
-                    </div>
-                </div>
-
-                <!-- Filter Tabs -->
-                <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px;">
-                    <% ['all','pending','processing','completed','failed','cancelled'].forEach(s => { %>
-                    <a href="/admin/withdrawals?status=<%= s %>"
-                       class="tab-btn <%= filterStatus === s ? 'active' : '' %>">
-                        <%= s.charAt(0).toUpperCase() + s.slice(1) %>
-                        <% if (s === 'pending' && summary.pending > 0) { %>
-                            <span style="background:white;color:#f57f17;border-radius:10px;padding:0 6px;font-size:0.72rem;margin-left:4px;"><%= summary.pending %></span>
-                        <% } %>
-                    </a>
-                    <% }) %>
-                </div>
-
-                <!-- Table -->
-                <div class="card" style="border-radius:14px; box-shadow:0 4px 18px rgba(0,0,0,0.09);">
-                    <div class="card-content">
-                        <% if (withdrawals.length === 0) { %>
-                        <div class="no-data">
-                            <i class="material-icons grey-text">account_balance_wallet</i>
-                            No withdrawal requests found for this filter.
-                        </div>
-                        <% } else { %>
-                        <div style="overflow-x:auto;">
-                            <table class="striped responsive-table">
-                                <thead>
-                                    <tr style="background:#f5f0ff;">
-                                        <th>#</th>
-                                        <th>Driver</th>
-                                        <th>Requested</th>
-                                        <th>Fee</th>
-                                        <th>Driver Gets</th>
-                                        <th>Status</th>
-                                        <th>Stripe</th>
-                                        <th>Date</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <% withdrawals.forEach((w, i) => { %>
-                                    <tr>
-                                        <td><%= i + 1 %></td>
-                                        <td>
-                                            <% if (w.driverId) { %>
-                                                <strong><%= w.driverId.name || 'N/A' %></strong>
-                                                <br>
-                                                <small class="grey-text"><%= w.driverId.email || w.driverId.phone || '' %></small>
-                                            <% } else { %>
-                                                <span class="grey-text">Deleted Driver</span>
-                                            <% } %>
-                                        </td>
-                                        <td><strong>₹<%= w.formattedAmount %></strong></td>
-                                        <td><small class="grey-text">₹<%= w.formattedFee %></small></td>
-                                        <td class="green-text"><strong>₹<%= w.formattedNet %></strong></td>
-                                        <td>
-                                            <span class="badge-pill badge-<%= w.status %>">
-                                                <%= w.status %>
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <% if (w.stripeTransferId) { %>
-                                                <small class="green-text"><i class="material-icons tiny">check_circle</i> <%= w.stripeTransferId.slice(0,12) %>…</small>
-                                            <% } else if (w.driverId && w.driverId.stripePayoutsEnabled) { %>
-                                                <small class="grey-text"><i class="material-icons tiny">verified_user</i> Ready</small>
-                                            <% } else { %>
-                                                <small class="red-text"><i class="material-icons tiny">warning</i> Not set up</small>
-                                            <% } %>
-                                        </td>
-                                        <td>
-                                            <small><%= w.createdAt ? new Date(w.createdAt).toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}) : '-' %></small>
-                                        </td>
-                                        <td>
-                                            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                                                <!-- Detail button (always shown) -->
-                                                <button class="action-btn btn-detail"
-                                                    onclick="showDetail('<%= w._id %>')">
-                                                    Detail
-                                                </button>
-
-                                                <% if (w.status === 'pending') { %>
-                                                    <!-- Approve -->
-                                                    <button class="action-btn btn-approve"
-                                                        onclick="openApprove('<%= w._id %>', '<%= (w.driverId && w.driverId.name) || 'Driver' %>', '<%= w.formattedAmount %>', '<%= w.formattedNet %>')">
-                                                        Approve
-                                                    </button>
-                                                    <!-- Reject -->
-                                                    <button class="action-btn btn-reject"
-                                                        onclick="openReject('<%= w._id %>', '<%= (w.driverId && w.driverId.name) || 'Driver' %>')">
-                                                        Reject
-                                                    </button>
-                                                <% } %>
+                                        <!-- Summary cards -->
+                                        <div class="row" style="margin-bottom:0;">
+                                            <% cards.forEach(c => { %>
+                                            <div class="col s6 m4 l2" style="margin-bottom:12px;">
+                                                <a href="/admin/withdrawals?status=<%= c[0] %>" class="wd-card c-<%= c[0] %> <%= filterStatus === c[0] ? 'active' : '' %>">
+                                                    <p class="lbl"><%= c[1] %></p>
+                                                    <p class="num"><%= c[2] %></p>
+                                                    <p class="sub"><%= c[3] %></p>
+                                                </a>
                                             </div>
-                                        </td>
-                                    </tr>
-                                    <% }) %>
-                                </tbody>
-                            </table>
+                                            <% }) %>
+                                        </div>
+
+                                        <!-- Filter tabs -->
+                                        <div class="wd-tabs">
+                                            <% filters.forEach(f => { %>
+                                                <a href="/admin/withdrawals?status=<%= f[0] %>" class="<%= filterStatus === f[0] ? 'active' : '' %>"><%= f[1] %><span class="cnt"><%= f[2] %></span></a>
+                                            <% }) %>
+                                        </div>
+
+                                        <div class="row">
+                                            <div class="col s12 overflow">
+                                                <table id="page-length-option" class="display">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Sr</th>
+                                                            <th>Driver</th>
+                                                            <th>Email</th>
+                                                            <th>Amount</th>
+                                                            <th>Fee</th>
+                                                            <th>Driver Gets</th>
+                                                            <th>Status</th>
+                                                            <th>Date</th>
+                                                            <th>Action</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <% withdrawals.forEach((w, i) => {
+                                                            const driverName = (w.driverId && w.driverId.name) || 'Driver';
+                                                            const canStripe = !!(w.driverId && w.driverId.stripePayoutsEnabled);
+                                                        %>
+                                                        <tr>
+                                                            <td><%= i + 1 %></td>
+                                                            <td><%= w.driverId ? (w.driverId.name || 'N/A') : 'Deleted Driver' %></td>
+                                                            <td><%= w.driverId ? (w.driverId.email || w.driverId.phone || '-') : '-' %></td>
+                                                            <td data-order="<%= w.amount || 0 %>"><%= CUR %><%= w.formattedAmount %></td>
+                                                            <td data-order="<%= w.processingFee || 0 %>"><%= CUR %><%= w.formattedFee %></td>
+                                                            <td data-order="<%= w.netAmount || 0 %>"><%= CUR %><%= w.formattedNet %></td>
+                                                            <td>
+                                                                <span class="status-text st-<%= w.displayStatus %>"><%= w.displayStatus %></span>
+                                                                <!-- <% if (w.failureReason && (w.displayStatus === 'rejected' || w.displayStatus === 'failed' || w.displayStatus === 'cancelled')) { %>
+                                                                    <br><small class="grey-text" title="<%= w.failureReason %>"><%= String(w.failureReason).substring(0, 28) %><%= String(w.failureReason).length > 28 ? '...' : '' %></small>
+                                                                <% } %> -->
+                                                            </td>
+                                                            <td data-order="<%= w.createdAt ? new Date(w.createdAt).getTime() : 0 %>">
+                                                                <%= w.createdAt ? new Date(w.createdAt).toLocaleDateString('en-GB') : '-' %>
+                                                            </td>
+                                                            <td>
+                                                                <div class="action-icons">
+                                                                    <a href="javascript:void(0)" title="View detail" data-id="<%= w._id %>" onclick="openDetail(this)">
+                                                                        <i class="material-icons" style="color:#2196F3;">remove_red_eye</i>
+                                                                    </a>
+
+                                                                    <% if (w.status === 'pending') { %>
+                                                                        <% if (canStripe) { %>
+                                                                        <a href="javascript:void(0)" title="Complete (Stripe transfer)"
+                                                                            data-id="<%= w._id %>" data-name="<%= driverName %>" data-amount="<%= w.formattedAmount %>" data-net="<%= w.formattedNet %>"
+                                                                            onclick="openComplete(this)">
+                                                                            <i class="material-icons" style="color:#4CAF50;">check_circle</i>
+                                                                        </a>
+                                                                        <% } %>
+                                                                        <a href="javascript:void(0)" title="Mark as paid (manual)"
+                                                                            data-id="<%= w._id %>" data-name="<%= driverName %>" data-amount="<%= w.formattedAmount %>" data-net="<%= w.formattedNet %>"
+                                                                            onclick="openManual(this)">
+                                                                            <i class="material-icons" style="color:#2196F3;">payment</i>
+                                                                        </a>
+                                                                        <a href="javascript:void(0)" title="Reject"
+                                                                            data-id="<%= w._id %>" data-name="<%= driverName %>" data-amount="<%= w.formattedAmount %>"
+                                                                            onclick="openReject(this)">
+                                                                            <i class="material-icons" style="color:#F44336;">cancel</i>
+                                                                        </a>
+                                                                    <% } %>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                        <% }) %>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                        <% } %>
                     </div>
                 </div>
-
-                <!-- Pagination -->
-                <% if (totalPages > 1) { %>
-                <div style="text-align:center; margin:20px 0;">
-                    <% for(let p = 1; p <= totalPages; p++) { %>
-                        <a href="/admin/withdrawals?status=<%= filterStatus %>&page=<%= p %>"
-                           class="btn btn-small <%= p === currentPage ? 'purple' : 'grey lighten-3 black-text' %>"
-                           style="margin:2px; border-radius:20px;">
-                            <%= p %>
-                        </a>
-                    <% } %>
-                </div>
-                <% } %>
             </div>
+            <div class="content-overlay"></div>
         </div>
     </div>
 
-    <!-- APPROVE MODAL -->
-    <div class="modal-overlay" id="approveModal">
-        <div class="modal-box">
-            <h5>✅ Approve Withdrawal</h5>
-            <p id="approveInfo" style="font-size:0.9rem; margin-bottom:16px; color:#555;"></p>
-            <div style="background:#e8f5e9; border-radius:10px; padding:12px 16px; margin-bottom:16px;">
-                <div class="detail-row">
-                    <span class="detail-label">Requested amount</span>
-                    <span class="detail-value" id="approveAmount">-</span>
+    <!-- Complete (Stripe) -->
+    <div id="completeModal" class="modal">
+        <form id="completeForm" method="POST">
+            <input type="hidden" name="returnTo" value="<%= returnTo %>">
+            <div class="modal-content">
+                <h5>Complete Withdrawal</h5>
+                <p id="completeInfo"></p>
+                <div class="info-row"><span class="info-label">Requested amount</span><span class="info-value" id="completeAmount">-</span></div>
+                <div class="info-row"><span class="info-label">Driver receives</span><span class="info-value" id="completeNet">-</span></div>
+                <p class="modal-note">Money will be transferred to the driver's Stripe account now. The request will be marked Completed and the driver will be notified.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="modal-close btn-flat">Cancel</button>
+                <button type="submit" class="btn green">Confirm</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Mark as paid (manual) -->
+    <div id="manualModal" class="modal">
+        <form id="manualForm" method="POST">
+            <input type="hidden" name="returnTo" value="<%= returnTo %>">
+            <div class="modal-content">
+                <h5>Mark as Paid</h5>
+                <p id="manualInfo"></p>
+                <div class="info-row"><span class="info-label">Requested amount</span><span class="info-value" id="manualAmount">-</span></div>
+                <div class="info-row"><span class="info-label">Driver receives</span><span class="info-value" id="manualNet">-</span></div>
+                <p class="modal-note">Use this if you already paid the driver outside Stripe. The request will be marked Completed and the driver will be notified.</p>
+                <div class="input-field" style="margin-top:24px;">
+                    <input id="manualReference" name="reference" type="text" maxlength="120">
+                    <label for="manualReference">Payment reference (optional)</label>
                 </div>
-                <div class="detail-row">
-                    <span class="detail-label">Driver receives</span>
-                    <span class="detail-value green-text" id="approveNet">-</span>
+                <div class="input-field">
+                    <textarea id="manualNote" name="note" class="materialize-textarea" maxlength="500"></textarea>
+                    <label for="manualNote">Note (optional)</label>
                 </div>
             </div>
-            <p style="font-size:0.82rem; color:#888;">This will immediately initiate a Stripe transfer to the driver's connected account. This action cannot be undone.</p>
-            <form id="approveForm" method="POST">
-                <input type="hidden" name="_method" value="POST">
-                <div class="modal-actions">
-                    <button type="button" class="btn grey lighten-2 black-text" onclick="closeModals()">Cancel</button>
-                    <button type="submit" class="btn green">Confirm & Transfer</button>
-                </div>
-            </form>
-        </div>
+            <div class="modal-footer">
+                <button type="button" class="modal-close btn-flat">Cancel</button>
+                <button type="submit" class="btn green">Mark as Completed</button>
+            </div>
+        </form>
     </div>
 
-    <!-- REJECT MODAL -->
-    <div class="modal-overlay" id="rejectModal">
-        <div class="modal-box">
-            <h5>❌ Reject Withdrawal</h5>
-            <p id="rejectInfo" style="font-size:0.9rem; margin-bottom:16px; color:#555;"></p>
-            <form id="rejectForm" method="POST">
-                <input type="hidden" name="_method" value="POST">
-                <div class="field">
-                    <label>Rejection reason (shown to driver)</label>
-                    <textarea name="reason" placeholder="e.g. Unverified bank account, suspicious activity…"></textarea>
+    <!-- Reject -->
+    <div id="rejectModal" class="modal">
+        <form id="rejectForm" method="POST">
+            <input type="hidden" name="returnTo" value="<%= returnTo %>">
+            <div class="modal-content">
+                <h5>Reject Withdrawal</h5>
+                <p id="rejectInfo"></p>
+                <div class="input-field" style="margin-top:20px;">
+                    <textarea id="rejectReason" name="reason" class="materialize-textarea" maxlength="300" required></textarea>
+                    <label for="rejectReason">Rejection reason</label>
                 </div>
-                <div class="modal-actions">
-                    <button type="button" class="btn grey lighten-2 black-text" onclick="closeModals()">Cancel</button>
-                    <button type="submit" class="btn red">Reject Request</button>
-                </div>
-            </form>
-        </div>
+                <p class="modal-note">The reason is sent to the driver. The amount stays in the driver's wallet.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="modal-close btn-flat">Cancel</button>
+                <button type="submit" class="btn red">Reject</button>
+            </div>
+        </form>
     </div>
 
-    <!-- DETAIL MODAL -->
-    <div class="modal-overlay" id="detailModal">
-        <div class="modal-box" style="max-width:520px;">
+    <!-- Detail -->
+    <div id="detailModal" class="modal">
+        <div class="modal-content">
             <h5>Withdrawal Detail</h5>
-            <div id="detailContent">
-                <p style="text-align:center; color:#aaa;">Loading…</p>
-            </div>
-            <div style="text-align:right; margin-top:16px;">
-                <button class="btn grey lighten-2 black-text" onclick="closeModals()">Close</button>
-            </div>
+            <div id="detailContent"><p class="grey-text">Loading...</p></div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="modal-close btn-flat">Close</button>
         </div>
     </div>
 
     <%- include('_layouts/commonJs') %>
+    <script src="/app-assets/vendors/data-tables/js/jquery.dataTables.min.js"></script>
+    <script src="/app-assets/js/scripts/data-tables.js"></script>
+
     <script>
-        function openApprove(id, name, amount, net) {
-            document.getElementById('approveInfo').textContent = `Driver: ${name}`;
-            document.getElementById('approveAmount').textContent = `₹${amount}`;
-            document.getElementById('approveNet').textContent = `₹${net}`;
-            document.getElementById('approveForm').action = `/admin/withdrawals/${id}/approve`;
-            document.getElementById('approveModal').classList.add('open');
+        const CUR = <%- JSON.stringify(CUR) %>;
+        const $id = id => document.getElementById(id);
+        const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const openModal = id => M.Modal.getInstance($id(id)).open();
+
+        document.addEventListener('DOMContentLoaded', function () { M.AutoInit(); });
+
+        $(document).ready(function () {
+            if ($.fn.DataTable.isDataTable('#page-length-option')) {
+                $('#page-length-option').DataTable().destroy();
+            }
+            $('#page-length-option').DataTable({
+                "pageLength": 10,
+                "responsive": true,
+                "order": [[0, 'asc']],
+                "columnDefs": [{ "orderable": false, "targets": [8] }]
+            });
+        });
+
+        function openComplete(btn) {
+            const d = btn.dataset;
+            $id('completeInfo').textContent = 'Driver: ' + d.name;
+            $id('completeAmount').textContent = CUR + d.amount;
+            $id('completeNet').textContent = CUR + d.net;
+            $id('completeForm').action = '/admin/withdrawals/' + d.id + '/approve';
+            openModal('completeModal');
         }
 
-        function openReject(id, name) {
-            document.getElementById('rejectInfo').textContent = `Driver: ${name}`;
-            document.getElementById('rejectForm').action = `/admin/withdrawals/${id}/reject`;
-            document.getElementById('rejectModal').classList.add('open');
+        function openManual(btn) {
+            const d = btn.dataset;
+            $id('manualInfo').textContent = 'Driver: ' + d.name;
+            $id('manualAmount').textContent = CUR + d.amount;
+            $id('manualNet').textContent = CUR + d.net;
+            $id('manualForm').action = '/admin/withdrawals/' + d.id + '/complete';
+            $id('manualReference').value = '';
+            $id('manualNote').value = '';
+            M.updateTextFields();
+            openModal('manualModal');
         }
 
-        async function showDetail(id) {
-            document.getElementById('detailModal').classList.add('open');
-            document.getElementById('detailContent').innerHTML = '<p style="text-align:center;color:#aaa;">Loading…</p>';
+        function openReject(btn) {
+            const d = btn.dataset;
+            $id('rejectInfo').textContent = 'Driver: ' + d.name + ' | Amount: ' + CUR + d.amount;
+            $id('rejectForm').action = '/admin/withdrawals/' + d.id + '/reject';
+            $id('rejectReason').value = '';
+            M.updateTextFields();
+            openModal('rejectModal');
+        }
 
+        async function openDetail(btn) {
+            $id('detailContent').innerHTML = '<p class="grey-text">Loading...</p>';
+            openModal('detailModal');
             try {
-                const res = await fetch(`/admin/withdrawals/${id}/detail`);
+                const res = await fetch('/admin/withdrawals/' + btn.dataset.id + '/detail');
                 const w = await res.json();
-
                 if (w.error) throw new Error(w.error);
 
+                const person = p => (p && (p.name || p.email)) ? (p.name || '') + (p.email ? ' (' + p.email + ')' : '') : '-';
+                const when = v => v ? new Date(v).toLocaleString('en-GB') : '-';
+
                 const rows = [
-                    ['Withdrawal ID', w._id],
-                    ['Driver', w.driverId ? `${w.driverId.name} (${w.driverId.email || w.driverId.phone || ''})` : 'N/A'],
-                    ['Requested', `₹${w.formattedAmount}`],
-                    ['Processing Fee', `₹${w.formattedFee}`],
-                    ['Net Payout', `₹${w.formattedNet}`],
-                    ['Status', w.status],
-                    ['Stripe Account', w.driverId?.stripeConnectAccountId || 'Not linked'],
-                    ['Payouts Enabled', w.driverId?.stripePayoutsEnabled ? '✅ Yes' : '❌ No'],
+                    ['Driver', w.driverId ? person(w.driverId) : 'N/A'],
+                    ['Requested', CUR + w.formattedAmount],
+                    ['Processing Fee', CUR + w.formattedFee],
+                    ['Driver Gets', CUR + w.formattedNet],
+                    ['Status', w.displayStatus],
+                    ['Method', w.withdrawalMethod || '-'],
                     ['Stripe Transfer', w.stripeTransferId || '-'],
-                    ['Description', w.description || '-'],
-                    ['Failure Reason', w.failureReason || '-'],
-                    ['Created', new Date(w.createdAt).toLocaleString('en-IN')],
+                    ['Payment Reference', w.payoutReference || '-'],
+                    ['Note', w.adminNote || '-'],
+                    ['Reason', w.failureReason || '-'],
+                    ['Completed by', w.status === 'completed' ? person(w.approvedBy) : '-'],
+                    ['Completed at', w.status === 'completed' ? when(w.approvedAt) : '-'],
+                    ['Rejected by', w.rejectedBy ? person(w.rejectedBy) : '-'],
+                    ['Rejected at', w.rejectedBy ? when(w.rejectedAt) : '-'],
+                    ['Requested at', when(w.createdAt)]
                 ];
 
-                document.getElementById('detailContent').innerHTML = rows.map(([label, val]) => `
-                    <div class="detail-row">
-                        <span class="detail-label">${label}</span>
-                        <span class="detail-value" style="max-width:260px;word-break:break-all;text-align:right;">${val}</span>
-                    </div>
-                `).join('');
-            } catch(e) {
-                document.getElementById('detailContent').innerHTML = `<p style="color:red;">Error: ${e.message}</p>`;
+                $id('detailContent').innerHTML = rows.map(r =>
+                    '<div class="info-row"><span class="info-label">' + esc(r[0]) + '</span>' +
+                    '<span class="info-value">' + esc(r[1]) + '</span></div>'
+                ).join('');
+            } catch (e) {
+                $id('detailContent').innerHTML = '<p class="red-text">Error: ' + esc(e.message) + '</p>';
             }
         }
 
-        function closeModals() {
-            document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('open'));
-        }
-
-        // Close on backdrop click
-        document.querySelectorAll('.modal-overlay').forEach(overlay => {
-            overlay.addEventListener('click', e => {
-                if (e.target === overlay) closeModals();
+        // Double submit se bachne ke liye
+        document.querySelectorAll('.modal form').forEach(f => {
+            f.addEventListener('submit', () => {
+                const b = f.querySelector('button[type=submit]');
+                if (b) { b.disabled = true; b.textContent = 'Please wait...'; }
             });
         });
     </script>
 </body>
+
 </html>

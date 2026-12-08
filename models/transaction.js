@@ -35,7 +35,7 @@ const transactionSchema = new mongoose.Schema({
 
     type: {
         type: String,
-        enum: ['ride_payment', 'bike', 'rent car'],
+        enum: ['ride_payment', 'bike', 'rent car', 'tip'], // ✅ 'tip' add
         // required: true,
     },
     status: {
@@ -51,6 +51,7 @@ const transactionSchema = new mongoose.Schema({
 
     couponCode: { type: String },
     discountAmount: { type: Number, default: 0 },
+    tipAmount: { type: Number, default: 0 },   // ✅ tip (cents) — ride payment ke saath
 
     createdAt: { type: Date, default: Date.now },
 });

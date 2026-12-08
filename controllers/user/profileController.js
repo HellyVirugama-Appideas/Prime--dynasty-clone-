@@ -81,7 +81,7 @@ exports.getProfile = async (req, res, next) => {
 //         let user = await User.findByIdAndUpdate(
 //             req.user.id,
 //             req.body,
-//             { new: true, runValidators: true }
+//             { new: true }
 //         ).populate('city country address');
 
 //         if (!user) {
@@ -213,7 +213,7 @@ exports.editProfile = async (req, res, next) => {
         let user = await User.findByIdAndUpdate(
             req.user.id,
             { $set: req.body },
-            { new: true, runValidators: true }
+            { new: true }
         ).populate('city country address');
 
         if (!user) {
@@ -276,11 +276,21 @@ exports.deleteProfile = async (req, res, next) => {
     }
 };
 
+// Address type: sirf Home / Work. Case-insensitive ("home", "WORK" bhi chalega). Khali ho to null.
+const normalizeAddressType = value => {
+    if (value === undefined || value === null || String(value).trim() === '') return null;
+    const v = String(value).trim().toLowerCase();
+    if (v === 'home') return 'Home';
+    if (v === 'work') return 'Work';
+    return false; // invalid
+};
+
 exports.addressList = async (req, res, next) => {
     try {
-        const address_list = await Address.find({ userId: req.user.id }).select(
-            '-__v -userId'
-        );
+        const rows = await Address.find({ userId: req.user.id }).select('-__v -userId').lean();
+
+        // Purane addresses (type nahi) ke liye bhi "type" key hamesha aaye
+        const address_list = rows.map(a => ({ ...a, type: a.type || null }));
 
         res.json({ code: '1', message: req.t('success'), address_list });
     } catch (error) {
@@ -290,11 +300,16 @@ exports.addressList = async (req, res, next) => {
 
 exports.addAddress = async (req, res, next) => {
     try {
+        const type = normalizeAddressType(req.body.type);
+        if (type === null) return next(createError.BadRequest('type is required (Home or Work).'));
+        if (type === false) return next(createError.BadRequest('type must be Home or Work.'));
+
         const address = await Address.create({
             userId: req.user.id,
             address: req.body.address,
             latitude: req.body.latitude,
             longitude: req.body.longitude,
+            type,
         });
 
         address.userId = undefined;
@@ -308,13 +323,22 @@ exports.addAddress = async (req, res, next) => {
 
 exports.editAddress = async (req, res, next) => {
     try {
+        const update = {
+            address: req.body.address,
+            latitude: req.body.latitude,
+            longitude: req.body.longitude,
+        };
+
+        // type bheja ho tabhi badlo, nahi to purana type waisa hi rahe
+        if (req.body.type !== undefined) {
+            const type = normalizeAddressType(req.body.type);
+            if (type === false) return next(createError.BadRequest('type must be Home or Work.'));
+            if (type) update.type = type;
+        }
+
         const address = await Address.findOneAndUpdate(
             { _id: req.body.id, userId: req.user.id },
-            {
-                address: req.body.address,
-                latitude: req.body.latitude,
-                longitude: req.body.longitude,
-            },
+            update,
             { new: true }
         ).select('-__v -userId');
 

@@ -246,6 +246,15 @@
                                         </a>
                                     </li>
 
+                                    <li class="bold <%= url.startsWith('/admin/withdrawals') ? 'active' : '' %>">
+                                        <a class="waves-effect waves-cyan" href="/admin/withdrawals">
+                                            <i
+                                                class="material-icons <%= url.startsWith('/admin/withdrawals') ? 'theme-text' : 'black-text' %>">account_balance_wallet</i>
+                                            <span
+                                                class="menu-title <%= url.startsWith('/admin/withdrawals') ? 'theme-text' : 'black-text' %>">Withdrawals</span>
+                                        </a>
+                                    </li>
+
                                     <!-- ✅ Fare Settings: click par Ride / Rent dropdown (baaki menus jaisa) -->
                                     <li class="bold <%= isFareOpen ? 'active' : '' %>">
                                         <a class="dropdown-menu waves-effect waves-cyan" data-target="fareDropdown">

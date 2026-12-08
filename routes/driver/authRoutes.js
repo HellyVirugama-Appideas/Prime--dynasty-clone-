@@ -151,8 +151,9 @@ router.post('/upload/pan', authController.checkDriver, upload.single('pan'), aut
 router.post('/upload/rc', authController.checkDriver, upload.single('rc'), authController.uploadRC);
 
 // ---------- Biometric login ----------
-router.post('/enable_biometric', fileUpload(), authController.checkDriver, authController.enableBiometric);
-router.post('/disable_biometric', fileUpload(), authController.checkDriver, authController.disableBiometric);
-router.post('/biometric_login', fileUpload(), authController.biometricLogin);
+router.post('/enable-biometric', fileUpload(), authController.checkDriver, authController.enableBiometric);
+router.post('/disable-biometric', fileUpload(), authController.checkDriver, authController.disableBiometric);
+router.post('/biometric-login', fileUpload(), authController.biometricLogin);
+
 
 module.exports = router;
