@@ -10,6 +10,63 @@
             href="/app-assets/vendors/data-tables/extensions/responsive/css/responsive.dataTables.min.css">
         <link rel="stylesheet" type="text/css" href="/app-assets/vendors/data-tables/css/select.dataTables.min.css">
         <link rel="stylesheet" type="text/css" href="/app-assets/css/pages/data-tables.css">
+
+        <style>
+            /* Approved / Pending Badge */
+            .status-badge {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-width: 78px;
+                height: 28px;
+                padding: 0 12px;
+                border-radius: 14px;
+                font-size: 12px;
+                font-weight: 500;
+                color: #fff;
+                line-height: 1;
+                white-space: nowrap;
+            }
+
+            .status-badge.approved {
+                background: linear-gradient(45deg, #4CAF50, #66BB6A);
+            }
+
+            .status-badge.pending {
+                background: linear-gradient(45deg, #FF9800, #FFB74D);
+            }
+
+            /* Action buttons better alignment */
+            .action-btns {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                flex-wrap: nowrap;
+            }
+
+            .action-btns .btn-small {
+                height: 28px !important;
+                line-height: 28px !important;
+                padding: 0 12px !important;
+                font-size: 11px !important;
+                border-radius: 14px !important;
+                min-width: 64px;
+                text-align: center;
+            }
+
+            /* Responsive fix for small screens */
+            @media only screen and (max-width: 768px) {
+                .status-badge {
+                    min-width: 70px;
+                    font-size: 11px;
+                    height: 26px;
+                }
+
+                .action-btns {
+                    gap: 6px;
+                }
+            }
+        </style>
 </head>
 
 <body
@@ -27,12 +84,6 @@
                             <div class="col s12 m6 l6">
                                 <h5 class="breadcrumbs-title mt-0 mb-0"><span>Driver List</span></h5>
                             </div>
-                            <!-- <div class="col s12 m6 l6 right-align-md">
-                            <ol class="breadcrumbs mb-0">
-                                <li class="breadcrumb-item"><a href="/admin">Home</a></li>
-                                <li class="breadcrumb-item active">Driver</li>
-                            </ol>
-                        </div> -->
                             <div class="col s12 m6 l6 right-align-md">
                                 <ol class="breadcrumbs mb-0">
                                     <a class="btn gradient-45deg-purple-deep-orange pull-right btn-breadcrumbs" style="color:#fff;"
@@ -63,43 +114,49 @@
                                                                     <th>Mobile</th>
                                                                     <th>Email</th>
                                                                     <th>Date</th>
+                                                                    <th>Approved</th>
                                                                     <th>Action</th>
                                                                 </tr>
                                                             </thead>
                                                             <tbody>
-                                                                <% for(let i=0; i < drivers.length; i++) { const
-                                                                    driver=drivers[i]; %>
+                                                                <% for(let i=0; i < drivers.length; i++) { 
+                                                                    const driver = drivers[i]; %>
                                                                     <tr>
                                                                         <td>
                                                                             <%= i + 1 %>
                                                                         </td>
                                                                         <td>
-                                                                            <!-- SQUARE IMAGE -->
                                                                             <img src="<%= driver.profile %>"
                                                                                 alt="profile" width="40" height="40"
                                                                                 class="responsive-img"
-                                                                                style="object-fit: cover;"
+                                                                                style="object-fit: cover; border-radius: 6px;"
                                                                                 onerror="this.src='/uploads/default_user.jpg';">
                                                                         </td>
                                                                         <td>
                                                                             <%= driver.name %>
                                                                         </td>
                                                                         <td>
-                                                                            <%= driver.country_code %>
-                                                                                <%= driver.phone %>
+                                                                            <%= driver.country_code %> <%= driver.phone %>
                                                                         </td>
                                                                         <td>
                                                                             <%= driver.email %>
                                                                         </td>
                                                                         <td>
-                                                                            <%= driver.date.toLocaleDateString('en-GB')
-                                                                                %>
+                                                                            <%= driver.date.toLocaleDateString('en-GB') %>
+                                                                        </td>
+
+                                                                        <!-- Approved Status -->
+                                                                        <td>
+                                                                            <% if (driver.approved) { %>
+                                                                                <span class="status-badge approved">Approved</span>
+                                                                            <% } else { %>
+                                                                                <span class="status-badge pending">Pending</span>
+                                                                            <% } %>
                                                                         </td>
 
                                                                         <!-- ACTION -->
                                                                         <td style="white-space: nowrap;">
-                                                                            <div
-                                                                                style="display: flex; align-items: center; gap: 8px;">
+                                                                            <div class="action-btns">
 
                                                                                 <!-- View -->
                                                                                 <a href="/admin/driver/<%= driver._id %>"
@@ -136,21 +193,21 @@
                                                                                 <% if (driver.blocked) { %>
                                                                                     <a href="/admin/driver/unblock/<%= driver._id %>"
                                                                                         class="btn btn-small waves-effect waves-light"
-                                                                                        style="background: linear-gradient(45deg, #4CAF50, #66BB6A); color: white; font-size: 11px; padding: 0 14px; height: 28px; line-height: 28px; border-radius: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); min-width: 64px; text-align: center;">
+                                                                                        style="background: linear-gradient(45deg, #4CAF50, #66BB6A); color: white;">
                                                                                         Unblock
                                                                                     </a>
-                                                                                    <% } else { %>
-                                                                                        <a href="/admin/driver/block/<%= driver._id %>"
-                                                                                            class="btn btn-small waves-effect waves-light"
-                                                                                            style="background: linear-gradient(45deg, #F44336, #EF5350); color: white; font-size: 11px; padding: 0 14px; height: 28px; line-height: 28px; border-radius: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); min-width: 64px; text-align: center;">
-                                                                                            Block
-                                                                                        </a>
-                                                                                        <% } %>
+                                                                                <% } else { %>
+                                                                                    <a href="/admin/driver/block/<%= driver._id %>"
+                                                                                        class="btn btn-small waves-effect waves-light"
+                                                                                        style="background: linear-gradient(45deg, #F44336, #EF5350); color: white;">
+                                                                                        Block
+                                                                                    </a>
+                                                                                <% } %>
 
                                                                             </div>
                                                                         </td>
                                                                     </tr>
-                                                                    <% } %>
+                                                                <% } %>
                                                             </tbody>
                                                         </table>
                                                     </div>
@@ -171,7 +228,6 @@
             <script src="/app-assets/vendors/data-tables/js/jquery.dataTables.min.js"></script>
             <script src="/app-assets/js/scripts/data-tables.js"></script>
 
-            <!-- NO REINITIALIZATION ERROR -->
             <script>
                 $(document).ready(function () {
                     if ($.fn.DataTable.isDataTable('#page-length-option')) {
@@ -182,14 +238,15 @@
                         "pageLength": 10,
                         "responsive": true,
                         "columnDefs": [
-                            { "orderable": false, "targets": [1, 6] },
-                            { "width": "5%", "targets": 0 },
-                            { "width": "10%", "targets": 1 },
-                            { "width": "20%", "targets": 2 },
-                            { "width": "15%", "targets": 3 },
-                            { "width": "20%", "targets": 4 },
+                            { "orderable": false, "targets": [1, 7] },
+                            { "width": "5%",  "targets": 0 },
+                            { "width": "8%",  "targets": 1 },
+                            { "width": "14%", "targets": 2 },
+                            { "width": "13%", "targets": 3 },
+                            { "width": "16%", "targets": 4 },
                             { "width": "10%", "targets": 5 },
-                            { "width": "20%", "targets": 6 }
+                            { "width": "11%", "targets": 6 },
+                            { "width": "23%", "targets": 7 }
                         ]
                     });
                 });

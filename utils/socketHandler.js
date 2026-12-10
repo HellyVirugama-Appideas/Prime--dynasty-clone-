@@ -681,6 +681,7 @@
 //                 // Update ride status
 //                 ride.rideStatus = 'tripStarted';
 //                 ride.status = 'Ongoing';
+//                 ride.tripStartedAt = new Date();   // ✅ trip start time (activity duration ke liye)
 //                 await ride.save();
 
 //                 console.log('✅ [PICKUP USER] Status Updated to tripStarted');
@@ -1152,14 +1153,20 @@ module.exports = (io) => {
         // ==================== DRIVER ACCEPTS RIDE ====================
         socket.on('acceptRide', async (data) => {
             const { rideId, driverId } = data;
-            if (!driverId || !rideId) return;
+            console.log('\n🚖 [acceptRide SOCKET] DATA:', JSON.stringify(data));
+            if (!driverId || !rideId) {
+                console.log('   ⚠️ driverId ya rideId nahi aaya -> return');
+                return;
+            }
 
             try {
                 const rideReq = await RideReq.findById(rideId);
                 if (!rideReq || rideReq.acceptedBy) {
+                    console.log(`   ⚠️ ride nahi mili ya pehle hi accept ho chuki he | found: ${!!rideReq} | acceptedBy: ${rideReq && rideReq.acceptedBy}`);
                     socket.emit('rideAlreadyAccepted', { message: 'Ride already accepted by another driver' });
                     return;
                 }
+                console.log(`   ride.user: ${rideReq.user} | driverId: ${driverId}`);
 
                 // Mark as accepted
                 rideReq.acceptedBy = driverId;
@@ -1191,8 +1198,12 @@ module.exports = (io) => {
                 // Update driver status
                 await Driver.findByIdAndUpdate(driverId, { status: 'busy' });
 
+                console.log(`   ✅ Ride create hui | newRideId: ${newRide._id}`);
+
                 // Notify USER via Socket + FCM
                 const userSocketRoom = rideReq.user.toString();
+                const roomSet = io.sockets && io.sockets.adapter && io.sockets.adapter.rooms && io.sockets.adapter.rooms.get ? io.sockets.adapter.rooms.get(userSocketRoom) : null;
+                console.log(`   📡 SOCKET "rideAccepted" emit -> room ${userSocketRoom} | connected sockets: ${roomSet ? roomSet.size : 0}${roomSet ? '' : ' ⚠️ user app socket se connected nahi / join nahi kiya'}`);
                 io.to(userSocketRoom).emit('rideAccepted', {
                     ride: rideResponse,
                     driver: {
@@ -1206,21 +1217,35 @@ module.exports = (io) => {
                     message: 'Driver has accepted your ride!'
                 });
 
-                // FCM fallback
-                const user = await User.findById(rideReq.user);
-                if (user?.fcmToken) {
-                    await sendRideNotification(user.fcmToken, {
-                        title: 'Ride Accepted',
-                        body: `Driver ${rideResponse.driver.name} is on the way.`,
-                        ride: rideResponse
-                    });
+                // FCM fallback (fail ho to bhi ride accept ho chuki he, isliye alag try/catch)
+                try {
+                    const user = await User.findById(rideReq.user);
+                    if (!user) {
+                        console.log(`   🔔 PUSH: user ${rideReq.user} DB me nahi mila -> skip`);
+                    } else if (!user.fcmToken) {
+                        console.log(`   🔔 PUSH: user "${user.name}" ka fcmToken khali he -> push skip ⚠️`);
+                    } else {
+                        console.log(`   🔔 PUSH: user "${user.name}" | fcmToken: ${user.fcmToken.slice(0, 10)}...${user.fcmToken.slice(-6)}`);
+                        await sendRideNotification(user.fcmToken, {
+                            type: 'ride_accepted',
+                            title: 'Ride Accepted',
+                            body: `Driver ${rideResponse.driver.name} is on the way.`,
+                            rideId: String(newRide._id),
+                            ride: rideResponse,
+                            user: String(rideReq.user)
+                        });
+                        console.log('   ✅ PUSH: FCM ne accept kar liya');
+                    }
+                } catch (pushErr) {
+                    console.error(`   ❌ PUSH FAILED | code: ${pushErr.code || '-'} | message: ${pushErr.message}`);
                 }
 
                 // Confirm to Driver
                 socket.emit('rideAcceptedSuccess', { rideId: newRide._id, ride: rideResponse });
+                console.log('   🏁 [acceptRide SOCKET] DONE -> driver ko rideAcceptedSuccess bhej diya');
 
             } catch (err) {
-                console.error('acceptRide error:', err);
+                console.error('❌ [acceptRide SOCKET] ERROR:', err.message);
                 socket.emit('rideError', { message: 'Failed to accept ride' });
             }
         });

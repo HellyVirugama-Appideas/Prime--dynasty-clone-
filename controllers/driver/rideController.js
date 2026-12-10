@@ -2170,10 +2170,128 @@ exports.verifyRideOTP = async (req, res, next) => {
     }
 };
 
+// exports.driverResponse = async (req, res, next) => {
+//     try {
+//         const { driverId, rideId, response, time, distance, userId } = req.body;
+//         const isSchedule = req.body.isSchedule === 'true';
+
+//         if (!driverId || !rideId || !response)
+//             return next(createError.BadRequest('Invalid request data.'));
+
+//         const driver = await Driver.findById(driverId);
+//         if (!driver) return next(createError.BadRequest('Driver not found.'));
+
+//         const ride = await RideReq.findById(rideId);
+//         if (!ride) return next(createError.BadRequest('Ride not found.'));
+
+//         const isScheduledRide = isSchedule || !!ride.scheduleTime || !!ride.scheduledDate || !!ride.isSchedule;
+
+//         // ======================= ACCEPT =======================
+//         if (response === 'accept') {
+
+//             let rideResponse = await Ride.create({
+//                 ...ride._doc,
+//                 driver: driverId,
+//                 time,
+//                 distance,
+//                 otp: generateRideOtp(), // ✅ 4 digit
+//                 status: 'Upcoming',
+//                 rideStatus: 'start',
+//                 isSchedule: isScheduledRide,
+//             });
+
+//             if (!isSchedule)
+//                 await Driver.findByIdAndUpdate(driverId, { status: 'busy' });
+
+//             await rideResponse.populate({
+//                 path: 'driver',
+//                 populate: {
+//                     path: 'type',
+//                     select: '-__v -distanceRate -typeFor -capacity',
+//                 },
+//                 select: 'name profile phone plateNumber', // ✅ plateNumber add
+//             });
+
+//             await rideResponse.populate({
+//                 path: 'user',
+//                 select: 'name phone',
+//             });
+
+//             rideResponse = rideResponse._doc;
+//             rideResponse.type = multilingual(rideResponse.driver.type, req);
+//             rideResponse.driver.type = undefined;
+//             rideResponse.__v = undefined;
+
+//             // ✅ Vehicle plate number (driver ne vehicle_info me jo diya)
+//             const vehiclePlateNumber = driver.plateNumber || null;
+
+//             // User: body ka userId, nahi mila to ride me jo user he wahi
+//             const user = await User.findById(userId || ride.user);
+
+//             if (user?.fcmToken) {
+//                 const notificationData = {
+//                     code: '1',
+//                     message: req.t('success'),
+//                     title: 'Ride Accepted',
+//                     body: vehiclePlateNumber
+//                         ? `Your ride has been successfully booked. Vehicle: ${vehiclePlateNumber}`
+//                         : 'Your ride has been successfully booked.',
+//                     ride: rideResponse,                 // ride.driver.plateNumber bhi isme jayega
+//                     vehiclePlateNumber,                 // ✅ top level par bhi
+//                     user: userId || String(ride.user),
+//                 };
+//                 await sendRideNotification(user.fcmToken, notificationData);
+//             } else {
+//                 console.warn('[driverResponse] user ka fcmToken nahi mila, notification skip');
+//             }
+
+//             return res.json({
+//                 code: '1',
+//                 message: req.t('success'),
+//                 distance: distance,
+//                 time: time,
+//                 vehiclePlateNumber,
+//             });
+//         }
+
+//         // ======================= REJECT =======================
+//         else if (response === 'reject') {
+
+//             const user = await User.findById(userId || ride.user);
+
+//             if (!user || !user.fcmToken) {
+//                 return res.json({
+//                     code: '0',
+//                     message: 'User or FCM token not found'
+//                 });
+//             }
+
+//             const notificationData = {
+//                 code: '0',
+//                 title: 'Ride Rejected',
+//                 body: req.t('ride.fail'),
+//                 user: userId || String(ride.user),
+//             };
+
+//             await sendRideNotification(user.fcmToken, notificationData);
+
+//             return res.json({ code: '0', message: req.t('ride.rejected') });
+//         }
+
+//         else {
+//             return res.json({ code: '0', message: 'Invalid response.' });
+//         }
+//     } catch (error) {
+//         next(error);
+//     }
+// };
+
 exports.driverResponse = async (req, res, next) => {
     try {
-        const { driverId, rideId, response, time, distance, userId } = req.body;
+        const { driverId, rideId, response, time, distance } = req.body;
         const isSchedule = req.body.isSchedule === 'true';
+
+        console.log('\n🚖 [driverResponse] REQUEST BODY:', JSON.stringify(req.body));
 
         if (!driverId || !rideId || !response)
             return next(createError.BadRequest('Invalid request data.'));
@@ -2183,6 +2301,14 @@ exports.driverResponse = async (req, res, next) => {
 
         const ride = await RideReq.findById(rideId);
         if (!ride) return next(createError.BadRequest('Ride not found.'));
+
+        // ✅ Notification hamesha ride ke asli user ko jayegi.
+        // body ka userId galat / khali / driver ka id aa jaye to bhi notification kisi aur ko na chali jaye.
+        const rideUserId = String(ride.user);
+        console.log(`   response: ${response} | driverId: ${driverId} | body.userId: ${req.body.userId} | ride.user: ${rideUserId}`);
+        if (req.body.userId && String(req.body.userId) !== rideUserId) {
+            console.warn(`   ⚠️ body.userId (${req.body.userId}) ride.user (${rideUserId}) se alag he -> ride.user use ho raha he`);
+        }
 
         const isScheduledRide = isSchedule || !!ride.scheduleTime || !!ride.scheduledDate || !!ride.isSchedule;
 
@@ -2199,6 +2325,7 @@ exports.driverResponse = async (req, res, next) => {
                 rideStatus: 'start',
                 isSchedule: isScheduledRide,
             });
+            console.log(`   ✅ Ride create hui | newRideId: ${rideResponse._id}`);
 
             if (!isSchedule)
                 await Driver.findByIdAndUpdate(driverId, { status: 'busy' });
@@ -2225,25 +2352,61 @@ exports.driverResponse = async (req, res, next) => {
             // ✅ Vehicle plate number (driver ne vehicle_info me jo diya)
             const vehiclePlateNumber = driver.plateNumber || null;
 
-            // User: body ka userId, nahi mila to ride me jo user he wahi
-            const user = await User.findById(userId || ride.user);
+            const notificationData = {
+                code: '1',
+                message: req.t('success'),
+                type: 'ride_accepted',               // ✅ app is type se screen / handler pehchane
+                title: 'Ride Accepted',
+                body: vehiclePlateNumber
+                    ? `Your ride has been successfully booked. Vehicle: ${vehiclePlateNumber}`
+                    : 'Your ride has been successfully booked.',
+                rideId: String(rideResponse._id),
+                ride: rideResponse,                  // ride.driver.plateNumber bhi isme jayega
+                vehiclePlateNumber,                  // ✅ top level par bhi
+                user: rideUserId,
+            };
 
-            if (user?.fcmToken) {
-                const notificationData = {
-                    code: '1',
-                    message: req.t('success'),
-                    title: 'Ride Accepted',
-                    body: vehiclePlateNumber
-                        ? `Your ride has been successfully booked. Vehicle: ${vehiclePlateNumber}`
-                        : 'Your ride has been successfully booked.',
-                    ride: rideResponse,                 // ride.driver.plateNumber bhi isme jayega
-                    vehiclePlateNumber,                 // ✅ top level par bhi
-                    user: userId || String(ride.user),
-                };
-                await sendRideNotification(user.fcmToken, notificationData);
-            } else {
-                console.warn('[driverResponse] user ka fcmToken nahi mila, notification skip');
+            const notified = { socket: false, push: false };
+
+            // payload size (FCM data limit 4096 bytes)
+            const payloadBytes = Buffer.byteLength(JSON.stringify({ ...notificationData, title: undefined, body: undefined }));
+            console.log(`   📦 notification payload | type: ${notificationData.type} | size: ${payloadBytes} bytes${payloadBytes > 3800 ? ' ⚠️ FCM limit (4096) ke paas' : ''}`);
+
+            // 1) Socket — user app open ho to turant mile (user ne 'join' me apna userId room join kiya hota he)
+            try {
+                if (global.io) {
+                    const rooms = global.io.sockets && global.io.sockets.adapter && global.io.sockets.adapter.rooms;
+                    const room = rooms && rooms.get ? rooms.get(rideUserId) : null;
+                    const connected = room ? room.size : 0;
+
+                    global.io.to(rideUserId).emit('rideAccepted', notificationData);
+                    notified.socket = true;
+                    console.log(`   📡 SOCKET "rideAccepted" emit -> room ${rideUserId} | connected sockets: ${connected}${connected === 0 ? ' ⚠️ user app socket se connected nahi / join nahi kiya' : ''}`);
+                } else {
+                    console.log('   📡 SOCKET: global.io nahi he -> skip');
+                }
+            } catch (e) {
+                console.error('   ❌ SOCKET failed:', e.message);
             }
+
+            // 2) Push (FCM) — fail ho (token expire etc.) to bhi API fail na ho, ride to ban chuki he
+            try {
+                const user = await User.findById(rideUserId).select('fcmToken name');
+                if (!user) {
+                    console.log(`   🔔 PUSH: user ${rideUserId} DB me nahi mila -> skip`);
+                } else if (!user.fcmToken) {
+                    console.log(`   🔔 PUSH: user "${user.name}" ka fcmToken khali he -> push skip ⚠️`);
+                } else {
+                    console.log(`   🔔 PUSH: user "${user.name}" | fcmToken: ${user.fcmToken.slice(0, 10)}...${user.fcmToken.slice(-6)}`);
+                    await sendRideNotification(user.fcmToken, notificationData);
+                    notified.push = true;
+                    console.log('   ✅ PUSH: FCM ne accept kar liya');
+                }
+            } catch (e) {
+                console.error(`   ❌ PUSH FAILED | code: ${e.code || '-'} | message: ${e.message}`);
+            }
+
+            console.log(`   🏁 RESULT -> socket: ${notified.socket} | push: ${notified.push}`);
 
             return res.json({
                 code: '1',
@@ -2251,41 +2414,70 @@ exports.driverResponse = async (req, res, next) => {
                 distance: distance,
                 time: time,
                 vehiclePlateNumber,
+                notified, // { socket, push } — kaunsa channel chala
             });
         }
 
         // ======================= REJECT =======================
         else if (response === 'reject') {
 
-            const user = await User.findById(userId || ride.user);
-
-            if (!user || !user.fcmToken) {
-                return res.json({
-                    code: '0',
-                    message: 'User or FCM token not found'
-                });
-            }
-
             const notificationData = {
                 code: '0',
+                type: 'ride_rejected',
                 title: 'Ride Rejected',
                 body: req.t('ride.fail'),
-                user: userId || String(ride.user),
+                rideId: String(rideId),
+                user: rideUserId,
             };
 
-            await sendRideNotification(user.fcmToken, notificationData);
+            const notified = { socket: false, push: false };
 
-            return res.json({ code: '0', message: req.t('ride.rejected') });
+            try {
+                if (global.io) {
+                    const rooms = global.io.sockets && global.io.sockets.adapter && global.io.sockets.adapter.rooms;
+                    const room = rooms && rooms.get ? rooms.get(rideUserId) : null;
+                    const connected = room ? room.size : 0;
+
+                    global.io.to(rideUserId).emit('rideRejected', notificationData);
+                    notified.socket = true;
+                    console.log(`   📡 SOCKET "rideRejected" emit -> room ${rideUserId} | connected sockets: ${connected}${connected === 0 ? ' ⚠️ user app socket se connected nahi / join nahi kiya' : ''}`);
+                } else {
+                    console.log('   📡 SOCKET: global.io nahi he -> skip');
+                }
+            } catch (e) {
+                console.error('   ❌ SOCKET failed:', e.message);
+            }
+
+            try {
+                const user = await User.findById(rideUserId).select('fcmToken name');
+                if (!user) {
+                    console.log(`   🔔 PUSH: user ${rideUserId} DB me nahi mila -> skip`);
+                } else if (!user.fcmToken) {
+                    console.log(`   🔔 PUSH: user "${user.name}" ka fcmToken khali he -> push skip ⚠️`);
+                } else {
+                    console.log(`   🔔 PUSH: user "${user.name}" | fcmToken: ${user.fcmToken.slice(0, 10)}...${user.fcmToken.slice(-6)}`);
+                    await sendRideNotification(user.fcmToken, notificationData);
+                    notified.push = true;
+                    console.log('   ✅ PUSH: FCM ne accept kar liya');
+                }
+            } catch (e) {
+                console.error(`   ❌ PUSH FAILED | code: ${e.code || '-'} | message: ${e.message}`);
+            }
+
+            console.log(`   🏁 RESULT (reject) -> socket: ${notified.socket} | push: ${notified.push}`);
+
+            return res.json({ code: '0', message: req.t('ride.rejected'), notified });
         }
 
         else {
+            console.log(`   ⚠️ Invalid response value: ${response}`);
             return res.json({ code: '0', message: 'Invalid response.' });
         }
     } catch (error) {
+        console.error('❌ [driverResponse] ERROR:', error.message);
         next(error);
     }
 };
-
 // ==================== START JOURNEY ====================
 // exports.startJourney = async (req, res, next) => {
 //     try {

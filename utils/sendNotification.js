@@ -57,6 +57,12 @@
 
 //     const { title, body, ...restData } = data;
 
+//     // 🔍 DEBUG — payment_success / tip_received ka type yahin se FCM me jata hai
+//     console.log('\n📨 [sendNotification] CALLED  (utils/sendNotification.js | debug-v2)');
+//     console.log('   title      :', title);
+//     console.log('   data.type  :', data.type, data.type ? '' : '  ⚠️ type NAHI aaya → FCM me "general" ban jayega');
+//     console.log('   data keys  :', Object.keys(data).join(', '));
+
 //     const message = {
 //         notification: {
 //             title: title || 'Dynasty Notification',
@@ -71,6 +77,8 @@
 //         },
 //         token: registrationToken,
 //     };
+
+//     console.log('   FCM data.data (final) :', message.data.data);
 
 //     try {
 //         await Notification.create(data);
@@ -183,7 +191,6 @@
 //     sendOnlyNotification,
 //     sendRideNotification,
 // };
-
 
 
 const admin = require('firebase-admin');
@@ -314,7 +321,8 @@ const sendRideNotification = async (registrationToken, data) => {
     // ✅ NEW — exact FCM message ka log (frontend ko dikhane ke liye ki kya kya ja raha hai)
     if (process.env.NOTIFY_DEBUG !== 'false') {
         const dataString = message.data.data;
-        console.log('\n📨 ───── FCM MESSAGE (exact jo driver app ko ja raha hai) ─────');
+        console.log('\n📨 ───── FCM MESSAGE (jo receiver app ko ja raha hai: user ya driver) ─────');
+        console.log('   send to            : user =', data.user || '-', '| driver =', data.driver || '-', '| token =', `${String(registrationToken).slice(0, 10)}...${String(registrationToken).slice(-6)}`);
         console.log('   notification.title :', title);
         console.log('   notification.body  :', body);
         console.log('   data keys          : data   (← ek JSON string hai, app ko JSON.parse / jsonDecode karna padega)');
