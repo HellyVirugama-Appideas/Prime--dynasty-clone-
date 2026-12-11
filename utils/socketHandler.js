@@ -779,7 +779,7 @@
 //                     } else if (requestedType === 'bike') {
 //                         isMatch = (driverUseFor === 'bike');
 //                     }
-                        
+
 //                     if (isMatch) {
 //                         // Agar location null bhi hai to bhi dikhaye (temporary)
 //                         const distance = driverData.lat && driverData.lng
@@ -844,6 +844,20 @@ const FareConfig = require('../models/fareConfigModel');
 const Type = require('../models/typeModel');
 const { calculateFare, getActiveFareConfig } = require('./fareEngine');
 const { getEstimatedEarnings, buildRideRequestData, buildNewRideRequestPayload, formatPickupInfo } = require('./rideRequestPayload');
+
+
+// Frontend lat/lng ya latitude/longitude, kuch bhi bheje, dono chalenge
+const readCoords = (d = {}) => {
+    const lat = Number(d.lat ?? d.latitude);
+    const lng = Number(d.lng ?? d.lon ?? d.long ?? d.longitude);
+
+    const valid =
+        Number.isFinite(lat) && Number.isFinite(lng) &&
+        Math.abs(lat) <= 90 && Math.abs(lng) <= 180 &&
+        !(lat === 0 && lng === 0);
+
+    return valid ? { lat, lng } : null;
+};
 
 module.exports = (io) => {
     const activeDrivers = new Map();
@@ -970,17 +984,26 @@ module.exports = (io) => {
                     // ✅ useFor DB से लो — data पर depend मत करो
                     const useFor = (dbDriver.useFor || data.useFor || 'taxi').toLowerCase().trim();
 
+                    const coords = readCoords(data);
                     const driverEntry = {
                         socketId: socket.id,
                         status: 'online',
-                        lat: data.lat ? Number(data.lat) : null,
-                        lng: data.lng ? Number(data.lng) : null,
+                        lat: coords ? coords.lat : null,
+                        lng: coords ? coords.lng : null,
                         useFor: useFor,                              // ✅ DB से आया
                         typeFor: { taxi: 'Taxi', bike: 'Bike', rental: 'Rental', courier: 'Delivery' }[useFor] || useFor,
                         type: dbDriver?.type?.toString() || null,   // ✅ DB से आया
+
                     };
 
                     activeDrivers.set(decoded._id.toString(), driverEntry);
+                                        // Location join ke saath aayi ho to DB me bhi save (REST fallback ke liye)
+                    if (coords) {
+                        await Driver.findByIdAndUpdate(decoded._id, {
+                            'location.type': 'Point',
+                            'location.coordinates': [coords.lng, coords.lat],
+                        });
+                    }
 
                     socket.emit('joinSuccess', { message: 'Joined successfully', useFor });
 
@@ -1251,25 +1274,62 @@ module.exports = (io) => {
         });
 
         // ==================== SET LOCATION ====================
+        // socket.on('setLocation', async (data) => {
+        //     try {
+        //         const { lat, lng } = data;
+        //         if (!socket.userId || !lat || !lng) return;
+
+        //         const driverId = socket.userId.toString();
+
+        //         if (activeDrivers.has(driverId)) {
+        //             const d = activeDrivers.get(driverId);
+        //             d.lat = Number(lat);
+        //             d.lng = Number(lng);
+        //             d.status = 'online';
+
+        //             console.log(`📍 [LOCATION UPDATED] Driver ${driverId} → ${lat}, ${lng}`);
+        //         }
+
+        //         await Driver.findByIdAndUpdate(driverId, {
+        //             'location.coordinates': [Number(lng), Number(lat)],
+        //             status: 'online'
+        //         });
+        //     } catch (err) {
+        //         console.error('setLocation error:', err);
+        //     }
+        // });
+
+        // ==================== SET LOCATION ====================
         socket.on('setLocation', async (data) => {
             try {
-                const { lat, lng } = data;
-                if (!socket.userId || !lat || !lng) return;
+                if (!socket.userId) {
+                    return socket.emit('locationError', { message: 'Join first (token required)' });
+                }
+
+                const coords = readCoords(data);
+                if (!coords) {
+                    return socket.emit('locationError', {
+                        message: 'Valid lat/lng (ya latitude/longitude) required',
+                    });
+                }
 
                 const driverId = socket.userId.toString();
 
                 if (activeDrivers.has(driverId)) {
                     const d = activeDrivers.get(driverId);
-                    d.lat = Number(lat);
-                    d.lng = Number(lng);
+                    d.lat = coords.lat;
+                    d.lng = coords.lng;
                     d.status = 'online';
 
-                    console.log(`📍 [LOCATION UPDATED] Driver ${driverId} → ${lat}, ${lng}`);
+                    console.log(`📍 [LOCATION UPDATED] Driver ${driverId} → ${coords.lat}, ${coords.lng}`);
+                } else {
+                    console.log(`⚠️ [LOCATION] Driver ${driverId} activeDrivers me nahi he (join nahi kiya ya server restart hua)`);
                 }
 
                 await Driver.findByIdAndUpdate(driverId, {
-                    'location.coordinates': [Number(lng), Number(lat)],
-                    status: 'online'
+                    'location.type': 'Point',
+                    'location.coordinates': [coords.lng, coords.lat],
+                    status: 'online',
                 });
             } catch (err) {
                 console.error('setLocation error:', err);
@@ -1604,70 +1664,160 @@ module.exports = (io) => {
         });
         // ==================== GET NEARBY VEHICLES (FINAL WORKING) ====================
         // ==================== GET NEARBY VEHICLES - FINAL WORKING (Uber Style) ====================
-        socket.on('getNearbyVehicles', (data) => {
-            try {
-                const { type, pickupLat, pickupLng } = data;
+        // socket.on('getNearbyVehicles', (data) => {
+        //     try {
+        //         const { type, pickupLat, pickupLng } = data;
 
-                if (!type || !pickupLat || !pickupLng) {
+        //         if (!type || !pickupLat || !pickupLng) {
+        //             return socket.emit('nearbyVehicles', {
+        //                 success: false,
+        //                 message: 'type, pickupLat, pickupLng required'
+        //             });
+        //         }
+
+        //         const requestedType = type.toLowerCase();
+        //         let nearby = [];
+
+        //         console.log(`🔍 [NEARBY] Searching for "${requestedType}" | Pickup: ${pickupLat}, ${pickupLng}`);
+        //         console.log(`Total active drivers in map: ${activeDrivers.size}`);
+
+        //         activeDrivers.forEach((driverData, driverId) => {
+        //             if (driverData.status !== 'online') return;
+
+        //             const driverUseFor = (driverData.useFor || '').toLowerCase();
+
+        //             console.log(`Checking Driver ${driverId}: useFor="${driverUseFor}", lat=${driverData.lat}, lng=${driverData.lng}`);
+
+        //             // Matching
+        //             let isMatch = false;
+        //             if (requestedType === 'taxi') {
+        //                 isMatch = (driverUseFor === 'taxi' || driverUseFor === 'car');
+        //             } else if (requestedType === 'bike') {
+        //                 isMatch = (driverUseFor === 'bike');
+        //             }
+
+        //             if (isMatch) {
+        //                 // Agar location null bhi hai to bhi dikhaye (temporary)
+        //                 const distance = driverData.lat && driverData.lng
+        //                     ? geolib.getDistance(
+        //                         { latitude: Number(pickupLat), longitude: Number(pickupLng) },
+        //                         { latitude: driverData.lat, longitude: driverData.lng }
+        //                     )
+        //                     : 1000; // dummy distance
+
+        //                 console.log(`   MATCH FOUND! Distance: ${(distance / 1000).toFixed(1)} km`);
+
+        //                 if (distance <= 5000) {
+        //                     nearby.push({
+        //                         driverId: driverId.toString(),
+        //                         lat: driverData.lat || null,
+        //                         lng: driverData.lng || null,
+        //                         distanceKm: driverData.lat && driverData.lng ? (distance / 1000).toFixed(1) + " km" : "Location not updated",
+        //                         type: driverUseFor
+        //                     });
+        //                 }
+        //             }
+        //         });
+
+        //         console.log(`✅ [NEARBY] Final Result: ${nearby.length} nearby "${requestedType}" vehicles found\n`);
+
+        //         socket.emit('nearbyVehicles', {
+        //             success: true,
+        //             type: requestedType,
+        //             count: nearby.length,
+        //             vehicles: nearby
+        //         });
+
+        //     } catch (err) {
+        //         console.error('getNearbyVehicles error:', err);
+        //         socket.emit('nearbyVehicles', { success: false, message: 'Server error' });
+        //     }
+        // });
+
+
+
+        // ==================== GET NEARBY VEHICLES ====================
+        socket.on('getNearbyVehicles', (data = {}) => {
+            try {
+                const requestedType = String(data.type || '').toLowerCase().trim();
+
+                // pickupLat/pickupLng ya lat/lng ya latitude/longitude, sab chalenge
+                const pickup = readCoords({
+                    lat: data.pickupLat ?? data.lat ?? data.latitude,
+                    lng: data.pickupLng ?? data.lng ?? data.longitude,
+                });
+
+                if (!requestedType || !pickup) {
                     return socket.emit('nearbyVehicles', {
                         success: false,
-                        message: 'type, pickupLat, pickupLng required'
+                        message: 'type and valid pickupLat, pickupLng required',
                     });
                 }
 
-                const requestedType = type.toLowerCase();
-                let nearby = [];
+                const radius = Number(process.env.RADIUS_IN_METERS) || 5000;
+                const vehicles = [];
+                let totalOnline = 0;
+                let withoutLocation = 0;
 
-                console.log(`🔍 [NEARBY] Searching for "${requestedType}" | Pickup: ${pickupLat}, ${pickupLng}`);
-                console.log(`Total active drivers in map: ${activeDrivers.size}`);
+                console.log(`🔍 [NEARBY] "${requestedType}" | pickup: ${pickup.lat}, ${pickup.lng} | radius: ${radius} m | active drivers: ${activeDrivers.size}`);
 
                 activeDrivers.forEach((driverData, driverId) => {
                     if (driverData.status !== 'online') return;
 
                     const driverUseFor = (driverData.useFor || '').toLowerCase();
 
-                    console.log(`Checking Driver ${driverId}: useFor="${driverUseFor}", lat=${driverData.lat}, lng=${driverData.lng}`);
+                    const isMatch =
+                        requestedType === 'taxi'
+                            ? driverUseFor === 'taxi' || driverUseFor === 'car'
+                            : driverUseFor === requestedType;
+                    if (!isMatch) return;
 
-                    // Matching
-                    let isMatch = false;
-                    if (requestedType === 'taxi') {
-                        isMatch = (driverUseFor === 'taxi' || driverUseFor === 'car');
-                    } else if (requestedType === 'bike') {
-                        isMatch = (driverUseFor === 'bike');
+                    totalOnline++;
+
+                    // Location nahi aayi to list me nahi, lekin count me dikhao (debug ke liye)
+                    if (!Number.isFinite(driverData.lat) || !Number.isFinite(driverData.lng)) {
+                        withoutLocation++;
+                        console.log(`   ⚠️ Driver ${driverId}: location nahi aayi (setLocation / join me lat,lng ya latitude,longitude bhejo)`);
+                        return;
                     }
-                        
-                    if (isMatch) {
-                        // Agar location null bhi hai to bhi dikhaye (temporary)
-                        const distance = driverData.lat && driverData.lng
-                            ? geolib.getDistance(
-                                { latitude: Number(pickupLat), longitude: Number(pickupLng) },
-                                { latitude: driverData.lat, longitude: driverData.lng }
-                            )
-                            : 1000; // dummy distance
 
-                        console.log(`   MATCH FOUND! Distance: ${(distance / 1000).toFixed(1)} km`);
+                    const distance = geolib.getDistance(
+                        { latitude: pickup.lat, longitude: pickup.lng },
+                        { latitude: driverData.lat, longitude: driverData.lng }
+                    );
 
-                        if (distance <= 5000) {
-                            nearby.push({
-                                driverId: driverId.toString(),
-                                lat: driverData.lat || null,
-                                lng: driverData.lng || null,
-                                distanceKm: driverData.lat && driverData.lng ? (distance / 1000).toFixed(1) + " km" : "Location not updated",
-                                type: driverUseFor
-                            });
-                        }
+                    console.log(`   Driver ${driverId}: ${(distance / 1000).toFixed(2)} km ${distance <= radius ? '✅' : '❌ radius se bahar'}`);
+
+                    if (distance <= radius) {
+                        vehicles.push({
+                            driverId: driverId.toString(),
+                            lat: driverData.lat,
+                            lng: driverData.lng,
+                            latitude: driverData.lat,             // frontend ke liye dono naam
+                            longitude: driverData.lng,
+                            distanceMeters: distance,
+                            distanceKm: (distance / 1000).toFixed(1) + ' km',
+                            etaMinutes: Math.max(1, Math.ceil((distance / 1000 / 30) * 60)),
+                            typeId: driverData.type || null,
+                            type: driverUseFor,
+                        });
                     }
                 });
 
-                console.log(`✅ [NEARBY] Final Result: ${nearby.length} nearby "${requestedType}" vehicles found\n`);
+                vehicles.sort((a, b) => a.distanceMeters - b.distanceMeters);
+
+                console.log(`✅ [NEARBY] ${vehicles.length} found | online matching: ${totalOnline} | without location: ${withoutLocation}\n`);
 
                 socket.emit('nearbyVehicles', {
                     success: true,
                     type: requestedType,
-                    count: nearby.length,
-                    vehicles: nearby
+                    count: vehicles.length,
+                    vehicles,
+                    nearbyDrivers: vehicles,            // alias, jis naam se frontend padhe
+                    radiusMeters: radius,
+                    totalOnline,
+                    withoutLocation,
                 });
-
             } catch (err) {
                 console.error('getNearbyVehicles error:', err);
                 socket.emit('nearbyVehicles', { success: false, message: 'Server error' });
